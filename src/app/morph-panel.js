@@ -212,7 +212,22 @@ export function morphPanel(ctx){
     mkEye('瞳孔径mm',2,8,4,(s,v)=>{s.look.eyePupil=Math.max(0,Math.min(100,(v-2)/6*100))}),
     mkEye('泪膜wetness%',0,100,70,(s,v)=>{s.look.eyeWetness=v}),
     mkEye('kappa角deg',0,8,5,(s,v)=>{s.head.kappaAngle=v;window.__headEye={label:'kappa',value:v,note:'参数化,gaze偏移待施加'}}))
-  const headRow=div('morph-seq',div('morph-seq-title','头部器官微调 H0-H8+细节'),headOut,eyeRow,
+  // 眉鼻口一次一参:catalog位移标定 browHeight峰4.2 browArch峰5 noseWidth±6/侧 noseLength-4.1 noseDepth尖5 mouthWidth±7.4/侧 upper/lowerLip峰3.6 (mm/100档)
+  const browRow=div('morph-seq',div('morph-seq-title','眉鼻微调(接几何)'),
+    mkEye('眉高Δmm',-4.2,4.2,0,(s,v)=>{s.head.values.browHeight=clamp100(v/4.2*100)}),
+    mkEye('眉峰Δmm',-5,5,0,(s,v)=>{s.head.values.browArch=clamp100(v/5*100)}),
+    mkEye('眉突Δmm',-4.8,4.8,0,(s,v)=>{s.head.values.browDepth=clamp100(v/4.8*100)}),
+    mkEye('鼻翼宽Δmm',-12,12,0,(s,v)=>{s.head.values.noseWidth=clamp100(v/12*100)}),
+    mkEye('鼻长Δmm',-4.1,4.1,0,(s,v)=>{s.head.values.noseLength=clamp100(-v/4.1*100)}),
+    mkEye('鼻突Δmm',-5,5,0,(s,v)=>{s.head.values.noseDepth=clamp100(v/5*100)}),
+    mkEye('鼻尖角Δdeg',-6,6,0,(s,v)=>{s.head.values.tipAngle=clamp100(v/6*100)}))
+  const mouthRow=div('morph-seq',div('morph-seq-title','口唇微调(接几何)'),
+    mkEye('口宽Δmm',-14.8,14.8,0,(s,v)=>{s.head.values.mouthWidth=clamp100(v/14.8*100)}),
+    mkEye('上唇Δmm',-3.6,3.6,0,(s,v)=>{s.head.values.upperLip=clamp100(v/3.6*100)}),
+    mkEye('下唇Δmm',-3.6,3.6,0,(s,v)=>{s.head.values.lowerLip=clamp100(v/3.6*100)}),
+    mkEye('口高Δmm',-4.2,4.2,0,(s,v)=>{s.head.values.mouthHeight=clamp100(v/4.2*100)}),
+    mkEye('口突Δmm',-4.4,4.4,0,(s,v)=>{s.head.values.mouthDepth=clamp100(v/4.4*100)}))
+  const headRow=div('morph-seq',div('morph-seq-title','头部器官微调 H0-H8+细节'),headOut,eyeRow,browRow,mouthRow,
     button('加载头部注册表',async()=>{const m=await import('./head-registry.json');const list=m.default||m;headOut.textContent='头部注册表 '+list.length+' 项: '+[...new Set(list.map(e=>e.organ))].join('/')+' 零占位 '+list.filter(e=>e.zero_placeholder).length},'','chip'))
   const search=h('input')
   attr(search,{placeholder:'搜索表情（中文/英文/id）',type:'search','aria-label':'搜索表情'})
