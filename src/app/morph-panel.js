@@ -193,6 +193,9 @@ export function morphPanel(ctx){
       button('加一层',()=>{layers.push({id:cache?.[0]?.id||'',weight:0.5,mode:'additive',enabled:true});renderBlend()},'','chip'),
       button('应用组合',()=>applyBlend(),'','chip')),
     blendOut)
+  const headOut=info('头部微调:137项注册表(H0-H8),三层clamp,零占位5')
+  const headRow=div('morph-seq',div('morph-seq-title','头部器官微调 H0-H8'),headOut,
+    button('加载头部注册表',async()=>{const m=await import('./head-registry.json');const list=m.default||m;headOut.textContent='头部注册表 '+list.length+' 项: '+[...new Set(list.map(e=>e.organ))].join('/')+' 零占位 '+list.filter(e=>e.zero_placeholder).length},'','chip'))
   const search=h('input')
   attr(search,{placeholder:'搜索表情（中文/英文/id）',type:'search','aria-label':'搜索表情'})
   search.value=ui.query;search.oninput=()=>{ui.query=search.value;render()}
@@ -217,5 +220,5 @@ export function morphPanel(ctx){
   return div('param-body',div('pad stack',
     titleRow('Morph 表情'),status,
     div('search',icon('Search',15),search),
-    catRow,div('morph-dur',durLabel,dur),neutral,seqRow,blendRow,detail,grid))
+    catRow,div('morph-dur',durLabel,dur),neutral,seqRow,blendRow,headRow,detail,grid))
 }
