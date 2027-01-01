@@ -193,25 +193,34 @@ export function morphPanel(ctx){
       button('加一层',()=>{layers.push({id:cache?.[0]?.id||'',weight:0.5,mode:'additive',enabled:true});renderBlend()},'','chip'),
       button('应用组合',()=>applyBlend(),'','chip')),
     blendOut)
-  const headOut=info('头部微调:245项注册表,眼部滑杆已接几何(16/24可接),零占位明示')
+  const headOut=info('头部微调:245项注册表,眼系数逐项回写预计Δmm,零占位hair明示')
   // 眼部一次一参接线:values/anatomy/look 三路,DIFF见 head/eye-wiring.md
   const eyeSliders=[['眼球径mm',22,26,24,v=>{s=>0}],]
-  const mkEye=(label,min,max,def,applyFn)=>{
+  const mkEye=(label,min,max,def,applyFn,calib)=>{
     const inp=h('input');attr(inp,{type:'range',min,max,step:0.1,value:def,'aria-label':label})
-    const lab=span('',label+' '+def)
-    inp.oninput=()=>{const v=+inp.value;lab.textContent=label+' '+v;ctx.edit(s=>applyFn(s,v),'drag',{panel:false});window.__headEye={label,value:v}}
+    const fmt=v=>label+' '+v+(calib?' 预计Δ'+((v-def)*calib).toFixed(2)+'mm(×'+calib+')':'')
+    const lab=span('',fmt(def))
+    inp.oninput=()=>{const v=+inp.value;lab.textContent=fmt(v);ctx.edit(s=>applyFn(s,v),'drag',{panel:false});window.__headEye={label,value:v}}
     return div('morph-dur',lab,inp)}
   const clamp100=v=>Math.max(-100,Math.min(100,v))
   const eyeRow=div('morph-seq',div('morph-seq-title','眼部微调(接几何)'),
     mkEye('眼球径mm',22,26,24,(s,v)=>{s.head.values.eyeSize=clamp100((v/26.18-1)/0.00135)}),
-    mkEye('瞳距mm',58,70,64,(s,v)=>{const g=clamp100((v-64)/0.033);s.head.anatomy.left.globeOut=g;s.head.anatomy.right.globeOut=g}),
-    mkEye('突出mm',-3,0.5,0,(s,v)=>{const g=clamp100(v/0.018);s.head.anatomy.left.globeDepth=g;s.head.anatomy.right.globeDepth=g}),
-    mkEye('眼宽mm',24,34,29,(s,v)=>{s.head.values.eyeWidth=clamp100((v-29)*10)}),
-    mkEye('眼高mm',8,16,11,(s,v)=>{s.head.values.eyeHeight=clamp100((v-11)*15)}),
+    mkEye('瞳距mm',58,70,64,(s,v)=>{const g=clamp100((v-64)/0.033);s.head.anatomy.left.globeOut=g;s.head.anatomy.right.globeOut=g},0.97),
+    mkEye('突出mm',-3,0.5,0,(s,v)=>{const g=clamp100(v/0.018);s.head.anatomy.left.globeDepth=g;s.head.anatomy.right.globeDepth=g},0.517),
+    mkEye('眼宽mm',24,34,29,(s,v)=>{s.head.values.eyeWidth=clamp100((v-29)*10)},0.80),
+    mkEye('眼高mm',8,16,11,(s,v)=>{s.head.values.eyeHeight=clamp100((v-11)*15)},0.233),
     mkEye('虹膜径mm',10,13,11.5,(s,v)=>{s.look.eyeIris=Math.max(0,Math.min(100,(v-9.35)/0.0546))}),
     mkEye('瞳孔径mm',2,8,4,(s,v)=>{s.look.eyePupil=Math.max(0,Math.min(100,(v-2)/6*100))}),
     mkEye('泪膜wetness%',0,100,70,(s,v)=>{s.look.eyeWetness=v}),
-    mkEye('kappa角deg',0,8,5,(s,v)=>{s.head.kappaAngle=v;window.__headEye={label:'kappa',value:v,note:'参数化,gaze偏移待施加'}}))
+    mkEye('kappa角deg',0,8,5,(s,v)=>{s.head.kappaAngle=v;window.__headEye={label:'kappa',value:v,note:'参数化,gaze偏移待施加'}}),
+    mkEye('外眦上提Δmm',-4.1,4.1,0,(s,v)=>{const g=clamp100(v/4.1*100);s.head.anatomy.left.outerCanthus=g;s.head.anatomy.right.outerCanthus=g},0.39),
+    mkEye('内眦上提Δmm',-4.1,4.1,0,(s,v)=>{const g=clamp100(v/4.1*100);s.head.anatomy.left.innerCanthus=g;s.head.anatomy.right.innerCanthus=g},0.61),
+    mkEye('眼褶上提Δmm',-2.66,2.66,0,(s,v)=>{const g=clamp100(v/2.66*100);s.head.anatomy.left.lidFoldHeight=g;s.head.anatomy.right.lidFoldHeight=g},0.113),
+    mkEye('眉毛旋%',0,100,0,(s,v)=>{s.head.browDetail={...s.head.browDetail,hairSwirl:v}}),
+    mkEye('头发密度%',0,100,50,(s,v)=>{s.head.hairDetail={...s.head.hairDetail,density:v}}),
+    mkEye('发丝粗细%',0,100,50,(s,v)=>{s.head.hairDetail={...s.head.hairDetail,thickness:v}}),
+    mkEye('分缝偏移mm',-20,20,0,(s,v)=>{s.head.hairDetail={...s.head.hairDetail,partOffsetMm:v}}),
+    mkEye('胎毛密度%',0,100,0,(s,v)=>{s.head.hairDetail={...s.head.hairDetail,babyHairDensity:v}}))
   // 眉鼻口一次一参:catalog位移标定 browHeight峰4.2 browArch峰5 noseWidth±6/侧 noseLength-4.1 noseDepth尖5 mouthWidth±7.4/侧 upper/lowerLip峰3.6 (mm/100档)
   const browRow=div('morph-seq',div('morph-seq-title','眉鼻微调(接几何)'),
     mkEye('眉高Δmm',-4.2,4.2,0,(s,v)=>{s.head.values.browHeight=clamp100(v/4.2*100)}),
