@@ -193,8 +193,26 @@ export function morphPanel(ctx){
       button('加一层',()=>{layers.push({id:cache?.[0]?.id||'',weight:0.5,mode:'additive',enabled:true});renderBlend()},'','chip'),
       button('应用组合',()=>applyBlend(),'','chip')),
     blendOut)
-  const headOut=info('头部微调:137项注册表(H0-H8),三层clamp,零占位5')
-  const headRow=div('morph-seq',div('morph-seq-title','头部器官微调 H0-H8'),headOut,
+  const headOut=info('头部微调:245项注册表,眼部滑杆已接几何(16/24可接),零占位明示')
+  // 眼部一次一参接线:values/anatomy/look 三路,DIFF见 head/eye-wiring.md
+  const eyeSliders=[['眼球径mm',22,26,24,v=>{s=>0}],]
+  const mkEye=(label,min,max,def,applyFn)=>{
+    const inp=h('input');attr(inp,{type:'range',min,max,step:0.1,value:def,'aria-label':label})
+    const lab=span('',label+' '+def)
+    inp.oninput=()=>{const v=+inp.value;lab.textContent=label+' '+v;ctx.edit(s=>applyFn(s,v),'drag',{panel:false});window.__headEye={label,value:v}}
+    return div('morph-dur',lab,inp)}
+  const clamp100=v=>Math.max(-100,Math.min(100,v))
+  const eyeRow=div('morph-seq',div('morph-seq-title','眼部微调(接几何)'),
+    mkEye('眼球径mm',22,26,24,(s,v)=>{s.head.values.eyeSize=clamp100((v/26.18-1)/0.00135)}),
+    mkEye('瞳距mm',58,70,64,(s,v)=>{const g=clamp100((v-64)/0.033);s.head.anatomy.left.globeOut=g;s.head.anatomy.right.globeOut=g}),
+    mkEye('突出mm',-3,0.5,0,(s,v)=>{const g=clamp100(v/0.018);s.head.anatomy.left.globeDepth=g;s.head.anatomy.right.globeDepth=g}),
+    mkEye('眼宽mm',24,34,29,(s,v)=>{s.head.values.eyeWidth=clamp100((v-29)*10)}),
+    mkEye('眼高mm',8,16,11,(s,v)=>{s.head.values.eyeHeight=clamp100((v-11)*15)}),
+    mkEye('虹膜径mm',10,13,11.5,(s,v)=>{s.look.eyeIris=Math.max(0,Math.min(100,(v-9.35)/0.0546))}),
+    mkEye('瞳孔径mm',2,8,4,(s,v)=>{s.look.eyePupil=Math.max(0,Math.min(100,(v-2)/6*100))}),
+    mkEye('泪膜wetness%',0,100,70,(s,v)=>{s.look.eyeWetness=v}),
+    mkEye('kappa角deg',0,8,5,(s,v)=>{s.head.kappaAngle=v;window.__headEye={label:'kappa',value:v,note:'参数化,gaze偏移待施加'}}))
+  const headRow=div('morph-seq',div('morph-seq-title','头部器官微调 H0-H8+细节'),headOut,eyeRow,
     button('加载头部注册表',async()=>{const m=await import('./head-registry.json');const list=m.default||m;headOut.textContent='头部注册表 '+list.length+' 项: '+[...new Set(list.map(e=>e.organ))].join('/')+' 零占位 '+list.filter(e=>e.zero_placeholder).length},'','chip'))
   const search=h('input')
   attr(search,{placeholder:'搜索表情（中文/英文/id）',type:'search','aria-label':'搜索表情'})
