@@ -220,14 +220,28 @@ export function morphPanel(ctx){
     mkEye('鼻翼宽Δmm',-12,12,0,(s,v)=>{s.head.values.noseWidth=clamp100(v/12*100)}),
     mkEye('鼻长Δmm',-4.1,4.1,0,(s,v)=>{s.head.values.noseLength=clamp100(-v/4.1*100)}),
     mkEye('鼻突Δmm',-5,5,0,(s,v)=>{s.head.values.noseDepth=clamp100(v/5*100)}),
-    mkEye('鼻尖角Δdeg',-6,6,0,(s,v)=>{s.head.values.tipAngle=clamp100(v/6*100)}))
+    mkEye('鼻尖角Δdeg',-6,6,0,(s,v)=>{s.head.values.tipAngle=clamp100(v/6*100)}),
+    mkEye('眉角外抬Δmm',-2.4,2.4,0,(s,v)=>{s.head.values.browArch=clamp100(-v/2.4*100)}),
+    mkEye('内眦赘皮%',0,100,20,(s,v)=>{const g=clamp100((v-20)*2);s.head.anatomy.left.innerCanthus=g;s.head.anatomy.right.innerCanthus=g}))
   const mouthRow=div('morph-seq',div('morph-seq-title','口唇微调(接几何)'),
     mkEye('口宽Δmm',-14.8,14.8,0,(s,v)=>{s.head.values.mouthWidth=clamp100(v/14.8*100)}),
     mkEye('上唇Δmm',-3.6,3.6,0,(s,v)=>{s.head.values.upperLip=clamp100(v/3.6*100)}),
     mkEye('下唇Δmm',-3.6,3.6,0,(s,v)=>{s.head.values.lowerLip=clamp100(v/3.6*100)}),
     mkEye('口高Δmm',-4.2,4.2,0,(s,v)=>{s.head.values.mouthHeight=clamp100(v/4.2*100)}),
     mkEye('口突Δmm',-4.4,4.4,0,(s,v)=>{s.head.values.mouthDepth=clamp100(v/4.4*100)}))
-  const headRow=div('morph-seq',div('morph-seq-title','头部器官微调 H0-H8+细节'),headOut,eyeRow,browRow,mouthRow,
+  const teethRow=div('morph-seq',div('morph-seq-title','牙舌微调(接几何)+皮肤眼细节(参数化)'),
+    mkEye('牙长',-1,1,0,(s,v)=>{s.head.teeth.length=v}),
+    mkEye('牙间隙',-1,1,0,(s,v)=>{s.head.teeth.spacing=v}),
+    mkEye('牙弓窄',0,1,0,(s,v)=>{s.head.teeth.narrow=v}),
+    mkEye('覆合',-1,1,0,(s,v)=>{s.head.teeth.overbite=v}),
+    mkEye('舌伸出',0,1,0,(s,v)=>{s.head.rawExpression={...s.head.rawExpression,tongueOut:v}}),
+    mkEye('痣密度%',0,100,0,(s,v)=>{s.head.skinDetail={...s.head.skinDetail,moleDensity:v}}),
+    mkEye('雀斑%',0,100,0,(s,v)=>{s.head.skinDetail={...s.head.skinDetail,freckle:v}}),
+    mkEye('疤痕%',0,100,0,(s,v)=>{s.head.skinDetail={...s.head.skinDetail,scar:v}}),
+    mkEye('巩膜血丝%',0,100,0,(s,v)=>{s.look.scleralVessels=v}),
+    mkEye('虹膜纹理%',0,100,50,(s,v)=>{s.look.irisTexture=v}),
+    mkEye('角膜缘环%',0,100,50,(s,v)=>{s.look.limbalRing=v}))
+  const headRow=div('morph-seq',div('morph-seq-title','头部器官微调 H0-H8+细节'),headOut,eyeRow,browRow,mouthRow,teethRow,
     button('加载头部注册表',async()=>{const m=await import('./head-registry.json');const list=m.default||m;headOut.textContent='头部注册表 '+list.length+' 项: '+[...new Set(list.map(e=>e.organ))].join('/')+' 零占位 '+list.filter(e=>e.zero_placeholder).length},'','chip'))
   const search=h('input')
   attr(search,{placeholder:'搜索表情（中文/英文/id）',type:'search','aria-label':'搜索表情'})
