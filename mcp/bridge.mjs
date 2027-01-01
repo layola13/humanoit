@@ -11,6 +11,19 @@ export function editorOrigin(value){
 
 // Closing a process suspends its link. Only an explicit editor disconnect
 // revokes it. A command sent before the connection broke is never replayed.
+// HUMANOIT_MCP_BIND overrides the listen address. Default loopback only.
+// Windows browser + MCP server inside WSL2 (NAT) needs 0.0.0.0 so Windows
+// localhost forwarding reaches the bridge; mirrored networking shares
+// loopback and needs no override. Non-loopback bind exposes the pairing
+// port to the LAN: the one-time code + HMAC proof still gate access, but
+// prefer mirrored mode or a firewall rule scoped to the WSL interface.
+export function bridgeBind(env=process.env){
+  const bind=env.HUMANOIT_MCP_BIND||'127.0.0.1'
+  if(!/^(?:\d{1,3}(?:\.\d{1,3}){3}|::1?|localhost)$/.test(bind))
+    throw Error('HUMANOIT_MCP_BIND must be an IP address or localhost.')
+  return bind
+}
+
 export function createBridge(origin,defaultPort=port,discovery){
   // Discovery has a separate correlation ID so it never queues or replays
   // commands during reconnect. Its reply is authenticated like any other.
@@ -40,9 +53,15 @@ export function createBridge(origin,defaultPort=port,discovery){
     if(listener)throw Error('A session is already connected or waiting for this MCP client.')
     unavailable=undefined
     return new Promise((resolve,reject)=>{
+      const bind=bridgeBind()
+      const hosts=new Set(['127.0.0.1','localhost','[::1]'])
+      if(!['0.0.0.0','::'].includes(bind))hosts.add(bind.includes(':')?'['+bind+']':bind)
+      console.error('[humanoit] MCP bridge listening on '+bind+':'+listenPort+
+        (['0.0.0.0','::'].includes(bind)?' (non-loopback bind: pairing port reachable beyond this machine, code+HMAC still required)':''))
       const server=listener=new WebSocketServer({
-        host:'127.0.0.1',port:listenPort,path:endpoint,maxPayload:maxOutput,perMessageDeflate:false,
-        verifyClient:({req})=>req.headers.origin===origin&&req.headers.host==='127.0.0.1:'+listenPort&&
+        host:bind,port:listenPort,path:endpoint,maxPayload:maxOutput,perMessageDeflate:false,
+        verifyClient:({req})=>req.headers.origin===origin&&hosts.has(req.headers.host?.replace(/:\d+$/,''))&&
+          req.headers.host.endsWith(':'+listenPort)&&
           req.url===endpoint&&!server.clients.size&&!peer
       })
       suspended=resume

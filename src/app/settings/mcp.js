@@ -96,6 +96,28 @@ export function mcpPage(session,handoff){
     }
   }
   const copy=button(handoff?'Copy pairing and wizard instructions':'Copy instructions',copyPairing,'Copy','primary')
+  const copyWsl=button('Copy WSL command',async()=>{
+    // Browser on Windows, MCP server inside WSL2. Mirrored networking shares
+    // loopback; NAT needs the bridge bound beyond WSL loopback.
+    const line=[
+      '# Run inside WSL (bash). First check: bash mcp/wsl-setup.sh '+location.origin,
+      '# Mirrored networking (.wslconfig networkingMode=mirrored):',
+      'node "$(pwd)/mcp/server.mjs" '+location.origin,
+      '# NAT networking (default) instead:',
+      'HUMANOIT_MCP_BIND=0.0.0.0 node "$(pwd)/mcp/server.mjs" '+location.origin,
+      '# Windows path to this checkout from WSL: wslpath -w "$(pwd)"',
+      '# Then paste the pairing instructions into the assistant within 5 minutes.'
+    ].join('\n')
+    try{
+      await navigator.clipboard.writeText(line)
+      message.textContent='Copied WSL command. Run it in your WSL distro from the Humanoit checkout, then copy pairing instructions.'
+    }catch{
+      manual.value=line
+      manual.hidden=false
+      manual.select()
+      message.textContent='Copy the selected WSL command.'
+    }
+  },'Copy','secondary')
   const manual=attr(h('textarea'),{readonly:true,'aria-label':'One-time pairing instructions'})
   manual.oncopy=()=>{
     if(manual.value&&manual.selectionStart===0&&manual.selectionEnd===manual.value.length)handoff?.copied()
@@ -124,7 +146,11 @@ export function mcpPage(session,handoff){
   saved.append(savedHint)
   const content=div('mcp-page',
     div('setting-row',div('',connection,status,info('MCP and these permissions are saved automatically on this browser.')),action),
-    pair,saved,skillRow(),
+    pair,saved,
+    div('mcp-pair',h('h3','','Windows + WSL'),
+      info('Assistant inside WSL while this browser is on Windows? Mirrored networking shares loopback; NAT needs HUMANOIT_MCP_BIND=0.0.0.0. Run bash mcp/wsl-setup.sh in the distro to detect the mode.'),
+      copyWsl),
+    skillRow(),
     control.row,capture.row,files.row,
     info('Open the same project and start the same local assistant to reconnect automatically. Disable MCP to revoke access. Close Settings to allow edits.'))
   function refresh(){

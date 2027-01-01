@@ -21,11 +21,13 @@ import {crops} from '../studio/view.js'
 import {bodyParams,bodyBlend,customBody,surveyPanel} from './body-panel.js'
 import {partsPanel,posePanel,stylePanel} from './parts.js'
 import {headPanel} from './face-panel.js'
+import {morphPanel} from './morph-panel.js'
 export function pages(ctx){
   const epic=ctx.s.engine==='epic'
   return {
     Body:epic?['Params','Sculpt','Blend','Measure']:['Params','Blend'],
     Face:['Shape','Precision','Transform','Sculpt','Blend','Features','Expression','Measure'],
+    Morph:['Expressions'],
     Eyes:['Iris','Optics','Shape','Motion','Presets'],
     Hair:['Hairstyle','Brows & lashes'],
     Hands:['Shape','Pose','Measure'],Feet:['Shape','Pose','Measure'],
@@ -163,10 +165,10 @@ export function shell(ctx){
     const switcher=list.length>1&&choose(ctx.tab+' tools',list,ctx.sub,key=>ctx.switchSub(key),'subtabs'+(list.length>5?' dense':''))
     const fields=div('fields')
     const bodyTools={Params:bodyParams,Blend:bodyBlend,Measure:surveyPanel,Sculpt:customBody}
-    const fn={Dynamics:()=>ctx.dynamics.panel(),Animation:()=>ctx.motion.panel(),Body:bodyTools[ctx.sub],Face:headPanel,Eyes:eyePanel,Hair:stylePanel,Hands:partsPanel,Feet:partsPanel,Pose:posePanel,Style:stylePanel,Clothing:ctx.sub==='Accessories'?()=>ctx.workshop.panel():stylePanel}[ctx.tab]
+    const fn={Dynamics:()=>ctx.dynamics.panel(),Animation:()=>ctx.motion.panel(),Body:bodyTools[ctx.sub],Face:headPanel,Morph:morphPanel,Eyes:eyePanel,Hair:stylePanel,Hands:partsPanel,Feet:partsPanel,Pose:posePanel,Style:stylePanel,Clothing:ctx.sub==='Accessories'?()=>ctx.workshop.panel():stylePanel}[ctx.tab]
     const rigPage=ctx.tab==='Pose'&&ctx.sub==='Rigging'
     const locked=blocksRigEdit(ctx.s,ctx.tab,ctx.sub)
-    reset.hidden=ctx.tab==='Animation'||rigPage||isRigged(ctx.s)&&['Body','Eyes','Face','Hands','Feet'].includes(ctx.tab)
+    reset.hidden=ctx.tab==='Animation'||ctx.tab==='Morph'||rigPage||isRigged(ctx.s)&&['Body','Eyes','Face','Hands','Feet'].includes(ctx.tab)
     fields.append(locked?lockedPanel(ctx):rigPage?rigPanel(ctx):fn(ctx))
     bindSkinFields(fields)
     bindColors(fields)
@@ -181,7 +183,7 @@ export function shell(ctx){
     }else if(ctx.tab==='Eyes'){
       footer.append(button('Frame both eyes',()=>ctx.focus('eyes',true,'both'),'Focus','secondary fill'))
     }else{
-      const crop=['Face','Hair'].includes(ctx.tab)?'head':ctx.tab==='Hands'?'hands':ctx.tab==='Feet'?'feet':'full'
+      const crop=['Face','Morph','Hair'].includes(ctx.tab)?'head':ctx.tab==='Hands'?'hands':ctx.tab==='Feet'?'feet':'full'
       footer.append(button(crop==='full'?'Fit body':'Focus '+crops[crop].toLowerCase(),()=>ctx.focus(crop),'Focus','secondary fill'))
     }
     editor.append(footer)

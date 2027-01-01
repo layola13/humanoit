@@ -1,0 +1,16 @@
+.morph-cats{display:flex;flex-wrap:wrap;gap:6px}
+.morph-cats .chip{padding:0 10px}
+.morph-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.morph-item{height:auto;min-height:31px;padding:6px 4px;white-space:normal;line-height:1.25}
+.morph-detail-title{font-weight:600}
+.morph-dur,.morph-seq-opts{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.morph-dur input{flex:1}
+.morph-seq{display:flex;flex-direction:column;gap:7px;border:1px solid var(--line,#444);border-radius:10px;padding:10px}
+.morph-seq-title{font-weight:600}
+.morph-seq-pick{display:flex;gap:6px;align-items:center}
+.morph-seq-pick select{flex:1;min-width:0}
+.morph-seq-modes{display:flex;gap:6px;flex-wrap:wrap}
+.morph-seq-opts input[type=number]{width:64px}
+.morph-blend-row{display:flex;gap:5px;align-items:center;flex-wrap:wrap}
+.morph-blend-row select{max-width:150px}
+.morph-blend-row input[type=range]{width:80px}

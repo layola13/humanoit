@@ -1,0 +1,221 @@
+import {h,div,span,button,info,titleRow,attr,pressed,icon} from './ui.js'
+import './morph-panel.css'
+
+// Morph 表情面板:490 个 ARKit 51 通道表情预设(含奇怪/动态/状态),点击经
+// mappedExpressions 换算 raw rig 施加。tween 插值引擎:easeInOut、时长可调、
+// 打断重定向;动态关键帧与 A/B 序列共用同一引擎。
+const cats=[['all','全部'],['basic','基础'],['micro','微表情'],['asymmetric','不对称'],
+  ['compound','复合'],['viseme','口型'],['reaction','反应'],['milestone','里程碑'],
+  ['weird','奇怪'],['dynamic','动态'],['state','状态']]
+let cache=null,loading=null
+const ui={cat:'all',query:'',selected:'',duration:600,keepMs:1500,keepReturn:false,loops:3,
+  seqA:'',seqB:'',mode:'ab'}
+const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2
+const lerpW=(a,b,t)=>{const o={};for(const k of new Set([...Object.keys(a),...Object.keys(b)])){
+  const v=(a[k]||0)+((b[k]||0)-(a[k]||0))*t;if(v>0.0005)o[k]=Math.min(1,v)}return o}
+
+function load(){
+  loading??=import('./morph-expressions.json').then(m=>cache=m.default.expressions)
+  return loading
+}
+
+export function morphPanel(ctx){
+  const head=ctx.body.head
+  if(!head)return info('Load a Creator body to use Morph expressions.')
+  const status=info('加载表情库…'),grid=div('morph-grid'),detail=div('morph-detail')
+  const seqStatus=info('序列:未播放')
+  let current={},raf=0,anim=null,seq={state:'idle',mode:'',phase:'',cycle:0}
+  const byId=id=>cache?.find(e=>e.id===id)
+  const publish=()=>{window.__morphTween={current:{...current},animating:!!anim,duration:ui.duration}
+    window.__morphSeq={...seq,seqA:ui.seqA,seqB:ui.seqB,keepMs:ui.keepMs,loops:ui.loops}}
+  const write=(weights,phase)=>{
+    current=weights
+    const byName=new Map((head.mappedExpressions||[]).map(p=>[p.name,p.channels]))
+    const raw={},missing=[]
+    for(const [name,w] of Object.entries(weights)){
+      const channels=byName.get(name)
+      if(!channels){missing.push(name);continue}
+      for(const [id,x] of Object.entries(channels))raw[id]=Math.min(1,(raw[id]||0)+x*w)
+    }
+    ctx.edit(s=>{s.head.expression={};s.head.rawExpression=raw},phase,{panel:false})
+    publish();return{raw,missing}
+  }
+  // tween 引擎:从当前权重插值到 target,打断时以当前插值点为新起点
+  const tweenTo=(target,duration=ui.duration,onDone)=>{
+    cancelAnimationFrame(raf)
+    const from={...current},t0=performance.now()
+    anim={from,target:{...target},t0,duration}
+    const step=now=>{
+      const t=duration<=0?1:Math.min(1,(now-t0)/duration)
+      write(lerpW(from,target,ease(t)),t<1?'drag':'commit')
+      if(t<1)raf=requestAnimationFrame(step)
+      else{anim=null;publish();onDone?.()}
+    }
+    raf=requestAnimationFrame(step);publish()
+  }
+  const stopSeq=(why='stopped')=>{cancelAnimationFrame(raf);anim=null
+    seq={state:'idle',mode:seq.mode,phase:why,cycle:seq.cycle}
+    seqStatus.textContent='序列:'+why;publish()}
+  const playKeyframes=e=>{
+    stopSeq('dynamic');seq={state:'playing',mode:'dynamic',phase:e.id,cycle:0};publish()
+    const frames=e.keyframes,t0=performance.now(),from={...current}
+    const step=now=>{
+      const el=now-t0
+      let i=frames.findIndex(f=>f.t>=el)
+      if(i<0){write(frames.at(-1).weights,'commit');seq={state:'idle',mode:'dynamic',phase:'done',cycle:1};publish();return}
+      const prev=i===0?{t:0,weights:from}:frames[i-1],next=frames[i]
+      const t=next.t===prev.t?1:(el-prev.t)/(next.t-prev.t)
+      write(lerpW(prev.weights,next.weights,ease(Math.max(0,Math.min(1,t)))),'drag')
+      raf=requestAnimationFrame(step)
+    }
+    raf=requestAnimationFrame(step)
+  }
+  const showDetail=(e,extra='')=>{
+    const byName=new Map((head.mappedExpressions||[]).map(p=>[p.name,p.channels]))
+    const raw={},missing=[]
+    for(const[name,w]of Object.entries(e.weights)){const ch=byName.get(name)
+      if(!ch){missing.push(name);continue}
+      for(const[id,x]of Object.entries(ch))raw[id]=Math.min(1,(raw[id]||0)+x*w)}
+    detail.replaceChildren(div('morph-detail-title',e.name_zh+' · '+e.name_en),
+      info('通道 '+Object.keys(e.weights).length+' 个 · raw rig '+Object.keys(raw).length+' 个'+
+        (missing.length?' · 未映射 '+missing.join(','):'')+
+        (e.zero_placeholders?.length?' · 零占位 '+e.zero_placeholders.join(','):'')+
+        '。过渡 '+ui.duration+'ms easeInOut'+extra+'。权重为初值，未渲染对拍。'))
+  }
+  const apply=e=>{
+    stopSeq('single');ui.selected=e.id;render()
+    if(e.keyframes?.length){playKeyframes(e);showDetail(e,'，动态关键帧 '+e.keyframes.length+' 帧播放中')}
+    else{tweenTo(e.weights);showDetail(e)}
+  }
+  const neutral=button('重置中性',()=>{stopSeq('neutral');ui.selected=''
+    tweenTo({});render();detail.replaceChildren(info('重置中性，过渡 '+ui.duration+'ms。'))},
+    'RotateCcw','secondary fill')
+  // 时长滑杆
+  const durLabel=span('','过渡时长 '+ui.duration+'ms')
+  const dur=h('input');attr(dur,{type:'range',min:200,max:2000,step:50,value:ui.duration,'aria-label':'过渡时长'})
+  dur.oninput=()=>{ui.duration=+dur.value;durLabel.textContent='过渡时长 '+ui.duration+'ms';publish()}
+  // 序列区
+  const selA=h('select'),selB=h('select')
+  attr(selA,{'aria-label':'表情A','data-seq':'A'});attr(selB,{'aria-label':'表情B','data-seq':'B'})
+  const fillSelects=()=>{if(!cache)return
+    for(const[sel,key]of[[selA,'seqA'],[selB,'seqB']]){
+      sel.replaceChildren(...cache.map(e=>{const o=h('option','',e.name_zh);o.value=e.id;return o}))
+      if(ui[key])sel.value=ui[key];else{ui[key]=sel.value}
+      sel.onchange=()=>{ui[key]=sel.value;publish()}}}
+  const setA=button('设当前为A',()=>{if(ui.selected){ui.seqA=ui.selected;selA.value=ui.seqA;publish()}},'','chip')
+  const setB=button('设当前为B',()=>{if(ui.selected){ui.seqB=ui.selected;selB.value=ui.seqB;publish()}},'','chip')
+  const keepLabel=span('','keep '+ui.keepMs+'ms')
+  const keep=h('input');attr(keep,{type:'range',min:0,max:5000,step:100,value:ui.keepMs,'aria-label':'keep时长'})
+  keep.oninput=()=>{ui.keepMs=+keep.value;keepLabel.textContent='keep '+ui.keepMs+'ms';publish()}
+  const keepReturn=h('input');attr(keepReturn,{type:'checkbox','aria-label':'keep后回A'})
+  keepReturn.onchange=()=>ui.keepReturn=keepReturn.checked
+  const loops=h('input');attr(loops,{type:'number',min:0,max:99,value:ui.loops,'aria-label':'循环次数0为无限'})
+  loops.onchange=()=>{ui.loops=+loops.value;publish()}
+  const playSeq=mode=>{
+    const A=byId(ui.seqA),B=byId(ui.seqB)
+    if(!A||!B){seqStatus.textContent='序列:先选 A 与 B';return}
+    stopSeq('start');seq={state:'playing',mode,phase:'toA',cycle:0};publish()
+    const go=(target,phase,done)=>{seq.phase=phase;seqStatus.textContent='序列 '+mode+' '+phase+' 第'+(seq.cycle+1)+'轮';publish()
+      tweenTo(target.weights,ui.duration,done)}
+    if(mode==='ab'){go(A,'A',()=>go(B,'B',()=>{seq={state:'idle',mode,phase:'done-at-B',cycle:1};seqStatus.textContent='序列 A-->B 完成，停在 B';publish()}))}
+    else if(mode==='keep'){go(A,'A',()=>go(B,'B-keep',()=>{
+      seq.phase='keeping';seqStatus.textContent='序列 A-B(keep) 保持 B '+ui.keepMs+'ms';publish()
+      const t0=performance.now();anim={keep:true}
+      const wait=now=>{if(now-t0<ui.keepMs){raf=requestAnimationFrame(wait);return}
+        anim=null
+        if(ui.keepReturn)go(A,'return-A',()=>{seq={state:'idle',mode,phase:'done-returned-A',cycle:1};seqStatus.textContent='序列 keep 完成，已回 A';publish()})
+        else{seq={state:'idle',mode,phase:'done-keep-B',cycle:1};seqStatus.textContent='序列 keep 完成，保持 B';publish()}}
+      raf=requestAnimationFrame(wait)}))}
+    else{const cycle=()=>{go(A,'A',()=>go(B,'B',()=>{seq.cycle++
+      if(ui.loops===0||seq.cycle<ui.loops)cycle()
+      else{seq={state:'idle',mode,phase:'done',cycle:seq.cycle};seqStatus.textContent='序列 A-B-A-B 完成 '+seq.cycle+' 轮';publish()}}))}
+      cycle()}
+  }
+  const seqRow=div('morph-seq',
+    div('morph-seq-title','表情序列 A / B'),
+    div('morph-seq-pick',span('','A'),selA,setA),
+    div('morph-seq-pick',span('','B'),selB,setB),
+    div('morph-seq-modes',
+      button('A-->B',()=>playSeq('ab'),'','chip'),
+      button('A-B(keep)',()=>playSeq('keep'),'','chip'),
+      button('A-B-A-B',()=>playSeq('loop'),'','chip'),
+      button('停止',()=>stopSeq('stopped'),'','chip')),
+    div('morph-seq-opts',keepLabel,keep,span('','keep后回A'),keepReturn,
+      span('','循环次数(0=无限)'),loops),
+    seqStatus)
+
+  // 组合权重层(UE5 animation weight 式):按层序合成后 clamp 0-1
+  const composeLayers=spec=>{const r={}
+    for(const L of spec){if(L.enabled===false)continue;const w=L.weight??1
+      for(const[k,v]of Object.entries(L.weights||{})){
+        const cur=r[k]||0
+        if(L.mode==='additive')r[k]=cur+v*w
+        else if(L.mode==='replace')r[k]=cur+(v-cur)*w
+        else if(L.mode==='override')r[k]=v*w
+        else if(L.mode==='multiply')r[k]=cur*((1-w)+w*v)
+        else if(L.mode==='max')r[k]=Math.max(cur,v*w)
+        r[k]=Math.max(0,Math.min(1,r[k]))}}
+    for(const k of Object.keys(r))if(r[k]<=0.0005)delete r[k]
+    return r}
+  window.__morphCompose=composeLayers
+  let layers=[{id:'',weight:0.8,mode:'additive',enabled:true}]
+  const blendList=div('morph-blend-list'),blendOut=info('合成通道:无')
+  const applyBlend=()=>{
+    const spec=layers.map(L=>({...L,weights:byId(L.id)?.weights||{}}))
+    const composed=composeLayers(spec)
+    window.__morphBlend={layers:layers.map(L=>({...L})),composed}
+    blendOut.textContent='合成通道 '+Object.keys(composed).length+' 个: '+
+      Object.entries(composed).sort((a,b)=>b[1]-a[1]).slice(0,12).map(([k,v])=>k+' '+v.toFixed(2)).join(', ')
+    stopSeq('blend');tweenTo(composed)}
+  const renderBlend=()=>{
+    blendList.replaceChildren(...layers.map((L,i)=>{
+      const sel=h('select');attr(sel,{'aria-label':'层表情','data-blend-layer':i})
+      if(cache){sel.replaceChildren(...cache.map(e=>{const o=h('option','',e.name_zh);o.value=e.id;return o}))
+        if(!L.id)L.id=cache[0].id;sel.value=L.id}
+      sel.onchange=()=>{L.id=sel.value;applyBlend()}
+      const wt=h('input');attr(wt,{type:'range',min:0,max:1,step:0.05,value:L.weight,'aria-label':'层权重'})
+      const wtLabel=span('',L.weight.toFixed(2))
+      wt.oninput=()=>{L.weight=+wt.value;wtLabel.textContent=L.weight.toFixed(2);applyBlend()}
+      const mode=h('select');attr(mode,{'aria-label':'混合模式'})
+      mode.replaceChildren(...[['additive','Additive叠加'],['replace','Replace替换'],['override','Override覆盖'],['multiply','Multiply相乘'],['max','Max取大']]
+        .map(([v,t])=>{const o=h('option','',t);o.value=v;return o}))
+      mode.value=L.mode;mode.onchange=()=>{L.mode=mode.value;applyBlend()}
+      const en=h('input');attr(en,{type:'checkbox','aria-label':'启用层'});en.checked=L.enabled
+      en.onchange=()=>{L.enabled=en.checked;applyBlend()}
+      const up=button('↑',()=>{if(i>0){[layers[i-1],layers[i]]=[layers[i],layers[i-1]];renderBlend();applyBlend()}},'','chip')
+      const down=button('↓',()=>{if(i<layers.length-1){[layers[i+1],layers[i]]=[layers[i],layers[i+1]];renderBlend();applyBlend()}},'','chip')
+      const del=button('删',()=>{layers.splice(i,1);renderBlend();applyBlend()},'','chip')
+      return div('morph-blend-row',span('','层'+(i+1)),sel,wt,wtLabel,mode,en,up,down,del)}))
+    window.__morphBlend={layers:layers.map(L=>({...L})),composed:composeLayers(layers.map(L=>({...L,weights:byId(L.id)?.weights||{}})))}}
+  const blendRow=div('morph-seq',div('morph-seq-title','表情组合权重（层叠加）'),
+    blendList,
+    div('morph-seq-modes',
+      button('加一层',()=>{layers.push({id:cache?.[0]?.id||'',weight:0.5,mode:'additive',enabled:true});renderBlend()},'','chip'),
+      button('应用组合',()=>applyBlend(),'','chip')),
+    blendOut)
+  const search=h('input')
+  attr(search,{placeholder:'搜索表情（中文/英文/id）',type:'search','aria-label':'搜索表情'})
+  search.value=ui.query;search.oninput=()=>{ui.query=search.value;render()}
+  const catRow=div('morph-cats')
+  function render(){
+    catRow.replaceChildren(...cats.map(([id,label])=>{
+      const n=id==='all'?cache?.length:cache?.filter(e=>e.category===id).length
+      const b=pressed(button(label+(n!=null?' '+n:''),()=>{ui.cat=id;render()},'','chip'),ui.cat===id)
+      b.dataset.cat=id;return b}))
+    if(!cache)return
+    const q=ui.query.trim().toLowerCase()
+    const list=cache.filter(e=>(ui.cat==='all'||e.category===ui.cat)&&
+      (!q||(e.name_zh+' '+e.name_en+' '+e.id).toLowerCase().includes(q)))
+    status.textContent='共 '+cache.length+' 个表情，当前显示 '+list.length+' 个。点击平滑过渡施加。'
+    grid.replaceChildren(...list.map(e=>{
+      const b=pressed(button(e.name_zh,()=>apply(e),'','chip morph-item',e.name_en+' · '+e.id),ui.selected===e.id)
+      b.dataset.id=e.id;return b}))
+    if(!list.length)grid.append(info('没有匹配的表情。'))
+  }
+  render();publish()
+  load().then(()=>{fillSelects();renderBlend();render()}).catch(err=>{status.textContent='表情库加载失败：'+err.message})
+  return div('param-body',div('pad stack',
+    titleRow('Morph 表情'),status,
+    div('search',icon('Search',15),search),
+    catRow,div('morph-dur',durLabel,dur),neutral,seqRow,blendRow,detail,grid))
+}

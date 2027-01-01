@@ -15,6 +15,7 @@ import {commands as garmentImport} from './garment-import-protocol.js'
 import {commands as garmentBake} from './garment-bake-protocol.js'
 import {commands as headfit} from './headfit-protocol.js'
 import {commands as fit} from './fit-protocol.js'
+import {commands as expressions} from './expressions-protocol.js'
 import {mcpPorts} from '../../companion/ports.mjs'
 export const port=mcpPorts[0]
 export const endpoint='/humanoit/v1'
@@ -37,7 +38,7 @@ export const commands={
   ...group('garmentCapture',garmentCapture),...group('outfit',sewing),
   ...group('garmentImport',garmentImport),...group('garmentBake',garmentBake),
   ...group('wizard',wizard),...group('outfit',outfit),...group('groom',groom),
-  ...group('design',design),...group('faceGroom',faceGroom),
+  ...group('design',design),...group('faceGroom',faceGroom),...group('expressions',expressions),
   humanoit_inspect:{
     description:'Check access, busy state, active panel, hair and garment colors. With editor control, files and capture report separate permissions. Check projects.writable before saving. No filenames or images.',
     inputSchema:z.strictObject({}),readOnly:true

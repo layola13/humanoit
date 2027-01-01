@@ -130,3 +130,15 @@ For broad roughness, use `humanoit_list_controls` and `humanoit_set_controls` wi
 - For neutral dimensions use `humanoit_measure_extremity` with e.g. `{"area":"hands","side":"left"}` or `{"area":"feet","side":"right"}`. Inspect both sides. Check individual segments and widths. Missing sections are null. Use `humanoit_list_controls` for `digits.`, `hand.` and `foot.` sliders. Surface edits enable detailed skin on that side. Inspect in Studio shading.
 - For full scans, `humanoit_fit_mesh` previews without applying. Reuse the `keypoints` array from Save points only with identical registration and zero offset. Compare `gaps` to `reverseGaps` on combined meshes. A large reverse gap can indicate a missed limb. Inspect alignment before applying the latest reviewed fit.
 - On editable bodies, search `contour.` for Local contours and `proportion.` for Proportions. For a flat back try reading `contour.bladeRelief` and `contour.spineRelief` before changing lighting. Check the actual units. The same group can contain percentages and millimetres.
+
+## Morph expressions
+
+- `humanoit_list_expressions` — 490 presets across basic/micro/asymmetric/compound/viseme/reaction/milestone/weird/dynamic/state; filter by category or query.
+- `humanoit_set_expression` — apply by id, intensity 0–1, durationMs tween (easeInOut, interruptible); dynamic presets play keyframes.
+- `humanoit_blend_expressions` — UE5-style layers: additive/replace/override/multiply/max with per-layer weight, composed clamped 0–1.
+- `humanoit_expression_sequence` — a-b, a-b-keep (keepMs, keepReturn), a-b-a-b (loops, 0=infinite; stop via reset).
+- `humanoit_get_expression` / `humanoit_reset_expression` — read current weights/sequence state; tween to neutral.
+
+## Windows + WSL2 pairing
+
+Browser on Windows, MCP server in WSL2: mirrored networking (`.wslconfig` `networkingMode=mirrored`) shares loopback and pairs unchanged. NAT needs `HUMANOIT_MCP_BIND=0.0.0.0 node mcp/server.mjs <origin>` so Windows localhost forwarding reaches the bridge; that exposes the pairing port beyond the machine (code + HMAC still required). Run `bash mcp/wsl-setup.sh <origin>` in WSL for detection and the exact command. Pairing code expires in 5 minutes.

@@ -18,7 +18,8 @@ const handlers={
   garmentImport:()=>import('./garment-import.js'),
   garmentBake:()=>import('./garment-bake.js'),
   headfit:()=>import('./headfit.js'),
-  fit:()=>import('./fit.js')
+  fit:()=>import('./fit.js'),
+  expressions:()=>import('./expressions.js')
 }
 const fitCleanups=new Set()
 export function clearPendingFit(ctx){for(const cleanup of fitCleanups)cleanup(ctx)}

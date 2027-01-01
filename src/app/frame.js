@@ -3,7 +3,7 @@ import {propertyInspector} from './inspector.js'
 import {handle} from './nixie/panels.js'
 import {pref} from './preferences.js'
 
-export const tabs=[['Body','UserRound'],['Face','ScanFace'],['Eyes','Eye'],['Hair','Scissors'],['Hands','Hand'],['Feet','Footprints'],['Style','Palette'],['Clothing','Shirt'],['Pose','PersonStanding'],['Dynamics','Activity'],['Animation','Play']]
+export const tabs=[['Body','UserRound'],['Face','ScanFace'],['Morph','Smile'],['Eyes','Eye'],['Hair','Scissors'],['Hands','Hand'],['Feet','Footprints'],['Style','Palette'],['Clothing','Shirt'],['Pose','PersonStanding'],['Dynamics','Activity'],['Animation','Play']]
 
 export function sections(nav,engine,select){
   nav.replaceChildren()

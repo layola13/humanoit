@@ -250,3 +250,36 @@ Payment reporting is optional and off by default. To enable it after hosting, co
 - Run `npm run licenses:check`, `node --test tests/platform/*.test.mjs` and `npm run build:web`. Run `npm run test:web` with Chrome and the local pack installed. The test starts its own static server, companion and MCP client, uses temporary browser-private directories in place of native pickers, exercises save conflicts and Undo, and checks the host received no private requests.
 - For the official site follow the [Railway release instructions](companion.md#railway-releases). For a self-hosted deployment rehearsal, run `docker build -f deploy/Dockerfile.web -t humanoit-web .` after building the web output. The image contains the static files and [Node file server](../deploy/web.mjs). It listens on PORT, defaulting to 8080 in the container. Place it behind HTTPS on a dedicated origin. Serve no untrusted content or third-party scripts there. Alternative static hosts must serve the root worker and WASM with correct MIME types, revalidate HTML and the worker, and reserve the same origin for this editor.
 - Before release, review the source and built asset inventory, test native folder grants, revocation, service worker updates, and HTTPS-to-loopback pairing on supported browsers. Complete the [companion release checks](companion.md#public-release-work) and confirm the permitted acquisition path for each licensed input. Keep native processing separate from the MCP command channel.
+
+## Morph expression tools
+
+490 expression presets (basic/micro/asymmetric/compound/viseme/reaction/milestone/weird/dynamic/state), shared with the editor Morph panel:
+
+| Tool | Purpose |
+|---|---|
+| `humanoit_list_expressions` | List/search presets by `category`/`query`, paged `offset`/`limit` |
+| `humanoit_set_expression` | Apply preset `id` with `intensity` 0–1 and `durationMs` tween (dynamic presets play keyframes) |
+| `humanoit_blend_expressions` | Layer blend: each layer `id`/`weight`/`mode` (`additive`/`replace`/`override`/`multiply`/`max`)/`enabled`, composed clamped 0–1 |
+| `humanoit_expression_sequence` | Sequence `a`/`b`, mode `a-b` / `a-b-keep` (`keepMs`, `keepReturn`) / `a-b-a-b` (`loops`, 0=infinite) |
+| `humanoit_get_expression` | Current channel weights, selected preset, sequence state |
+| `humanoit_reset_expression` | Tween to neutral, stop sequence |
+
+Weights are initial values, not render-verified per preset; zero-placeholder channels are listed per preset.
+
+## Windows browser + MCP server in WSL2
+
+The editor tab connects to `ws://127.0.0.1:5867`. When the browser runs on Windows and the MCP server runs inside WSL2, the two loopbacks differ by networking mode:
+
+- **Mirrored (recommended, Windows 11 22H2+):** loopback is shared, pairing works unchanged and nothing is exposed to the LAN. Put in `%UserProfile%\.wslconfig`, then `wsl --shutdown` in PowerShell and reopen the distro:
+
+  ```ini
+  [wsl2]
+  networkingMode=mirrored
+  localhostForwarding=true
+  ```
+
+  In WSL, from the checkout: `node "$(pwd)/mcp/server.mjs" <editor-origin>`.
+
+- **NAT (default):** Windows localhost forwarding reaches WSL only when the bridge binds beyond WSL loopback. Start the server with `HUMANOIT_MCP_BIND=0.0.0.0`. This exposes the pairing port beyond the machine; the one-time code (5 minutes) plus HMAC proof still gate access, and the bridge logs a warning. Scope any Windows Defender Firewall allowance to the WSL virtual interface, never public networks. The WSL IP (`hostname -I` in the distro) changes each boot, so prefer localhost forwarding over dialing the IP.
+
+`HUMANOIT_MCP_BIND` accepts an IP or `localhost` and defaults to `127.0.0.1`. The bridge accepts Host `127.0.0.1`, `localhost` or `[::1]` on the pairing port and still checks the exact editor Origin and path. In the editor, **Settings → Integrations → AI assistant (MCP) → Copy WSL command** copies both variants. Run `bash mcp/wsl-setup.sh <editor-origin>` inside WSL to detect the mode, check Node.js 22.12+, and print the exact command plus `wslpath -w` conversion of the checkout path. Keep the editor tab open while paired; closing it suspends the link.
