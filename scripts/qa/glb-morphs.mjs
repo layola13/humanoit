@@ -82,7 +82,7 @@ export function inspectMorphs(bytes){
     morphMeshes:meshes,uniqueNames}
 }
 
-if(import.meta.url===pathToFileURL(process.argv[1]).href){
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   const [file,expected]=process.argv.slice(2)
   if(!file){console.error('usage: glb-morphs.mjs <file.glb> [expectedTargetCount]');process.exit(2)}
   const report=inspectMorphs(new Uint8Array(await readFile(file)))
