@@ -1,6 +1,7 @@
 import {h,div,span,button,info,titleRow,attr,pressed,icon} from './ui.js'
 import './morph-panel.css'
 import {ageOf,setAge} from '../character/age.js'
+import {primaryProportions,editProportions} from '../epic/proportions.js'
 
 // Morph 表情面板:490 个 ARKit 51 通道表情预设(含奇怪/动态/状态),点击经
 // mappedExpressions 换算 raw rig 施加。tween 插值引擎:easeInOut、时长可调、
@@ -308,6 +309,19 @@ export function morphPanel(ctx){
     mkEye('虹膜异色%',0,100,0,(s,v)=>{s.look.eyeHeterochromia=v}),
     mkEye('缘环暗度%',0,100,50,(s,v)=>{s.look.eyeRingDarkness=v}),
     mkEye('缘环锐度%',0,100,50,(s,v)=>{s.look.eyeRingSharpness=v}))
+
+  // rev22 身体控制接几何:proportions一批滑杆写 detail.proportions,
+  // 真消费者 epic/index shapeProportions->proportionField warp 整皮顶点
+  const bodyIds=['neck','shoulder','chest','waist','hip','upper','lower','arm','hand','thigh','calf','foot','ribDepth','waistDepth','seatDepth','legDepth']
+  const bodyRow=div('morph-seq',div('morph-seq-title','身体比例微调(接几何 rev22)'),
+    ...bodyIds.map(id=>{const f=primaryProportions.find(p=>p.id===id)
+      const def=ctx.s.detail?.proportions?.[id]??0
+      const inp=h('input');attr(inp,{type:'range',min:f.min,max:f.max,step:1,value:def,'aria-label':'身体 '+f.label})
+      const lab=span('',f.label+' '+def+f.unit)
+      inp.oninput=()=>{const v=+inp.value;lab.textContent=f.label+' '+v+f.unit
+        ctx.edit(s=>{editProportions(s.detail)[id]=v},'drag',{panel:false})
+        window.__bodyProps={...(window.__bodyProps||{}),[id]:v}}
+      return div('morph-dur',lab,inp)}))
   const headRow=div('morph-seq',div('morph-seq-title','头部器官微调 H0-H8+细节'),headOut,eyeRow,browRow,mouthRow,teethRow,subRow,subRow2,
     button('加载头部注册表',async()=>{const m=await import('./head-registry.json');const list=m.default||m;headOut.textContent='头部注册表 '+list.length+' 项: '+[...new Set(list.map(e=>e.organ))].join('/')+' 零占位 '+list.filter(e=>e.zero_placeholder).length},'','chip'))
   const search=h('input')
@@ -342,5 +356,5 @@ export function morphPanel(ctx){
   return div('param-body',div('pad stack',
     titleRow('Morph 表情'),status,
     div('search',icon('Search',15),search),
-    catRow,div('morph-dur',durLabel,dur),neutral,seqRow,blendRow,headRow,detail,grid))
+    catRow,div('morph-dur',durLabel,dur),neutral,seqRow,blendRow,bodyRow,headRow,detail,grid))
 }
