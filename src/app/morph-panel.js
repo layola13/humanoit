@@ -2,6 +2,7 @@ import {h,div,span,button,info,titleRow,attr,pressed,icon} from './ui.js'
 import './morph-panel.css'
 import {ageOf,setAge} from '../character/age.js'
 import {primaryProportions,editProportions} from '../epic/proportions.js'
+import {contourControls} from '../epic/contour.js'
 
 // Morph 表情面板:490 个 ARKit 51 通道表情预设(含奇怪/动态/状态),点击经
 // mappedExpressions 换算 raw rig 施加。tween 插值引擎:easeInOut、时长可调、
@@ -322,6 +323,18 @@ export function morphPanel(ctx){
         ctx.edit(s=>{editProportions(s.detail)[id]=v},'drag',{panel:false})
         window.__bodyProps={...(window.__bodyProps||{}),[id]:v}}
       return div('morph-dur',lab,inp)}))
+  // rev27 contour第一批:Back&shoulders+Joint placement+Torso共65项,
+  // 写 detail.localContours(与原生Local contours同一字段),真消费者
+  // epic/index shapeContour->contourField/backSurface/fairTorso warp整皮
+  const contourBatch=contourControls.filter(f=>f.group==='Back & shoulders'||f.group==='Joint placement'||f.group.startsWith('Torso · '))
+  const contourRow=div('morph-seq',div('morph-seq-title','轮廓微调 contour第一批65项(接几何 rev27)'),
+    ...contourBatch.map(f=>{const def=ctx.s.detail?.localContours?.[f.id]??0
+      const inp=h('input');attr(inp,{type:'range',min:f.min,max:f.max,step:f.step,value:def,'aria-label':'轮廓 '+f.group+' '+f.label})
+      const lab=span('',f.group+' '+f.label+' '+def+f.unit)
+      inp.oninput=()=>{const v=+inp.value;lab.textContent=f.group+' '+f.label+' '+v+f.unit
+        ctx.edit(s=>{(s.detail.localContours??={})[f.id]=v},'drag',{panel:false})
+        window.__contour={...(window.__contour||{}),[f.id]:v}}
+      return div('morph-dur',lab,inp)}))
   const headRow=div('morph-seq',div('morph-seq-title','头部器官微调 H0-H8+细节'),headOut,eyeRow,browRow,mouthRow,teethRow,subRow,subRow2,
     button('加载头部注册表',async()=>{const m=await import('./head-registry.json');const list=m.default||m;headOut.textContent='头部注册表 '+list.length+' 项: '+[...new Set(list.map(e=>e.organ))].join('/')+' 零占位 '+list.filter(e=>e.zero_placeholder).length},'','chip'))
   const search=h('input')
@@ -356,5 +369,5 @@ export function morphPanel(ctx){
   return div('param-body',div('pad stack',
     titleRow('Morph 表情'),status,
     div('search',icon('Search',15),search),
-    catRow,div('morph-dur',durLabel,dur),neutral,seqRow,blendRow,bodyRow,headRow,detail,grid))
+    catRow,div('morph-dur',durLabel,dur),neutral,seqRow,blendRow,bodyRow,contourRow,headRow,detail,grid))
 }
