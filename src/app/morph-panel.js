@@ -4,7 +4,7 @@ import {ageOf,setAge} from '../character/age.js'
 import {proportions,editProportions} from '../epic/proportions.js'
 import {contourControls} from '../epic/contour.js'
 import {localControls} from '../epic/sculpt.js'
-import {moods} from '../studio/rig-light.js'
+import {moods,localLights,defaultKeyElevation,defaultRimElevation} from '../studio/rig-light.js'
 import {setLightRigPreset} from './scene-light.js'
 
 // Morph 表情面板:490 个 ARKit 51 通道表情预设(含奇怪/动态/状态),点击经
@@ -400,6 +400,101 @@ export function morphPanel(ctx){
         b.dataset.hair=id;hairRow.append(b)}
       window.__rev34={...rev34}}).catch(e=>hairRow.append(info('发型库加载失败:'+e.message)))
   window.__rev34={...rev34}
+  // rev35 三面未接清:nightLooks6 经原生 featuredLooks(确认流+替换全部层
+  // +recent 记录,同服装 Library);nightPresets27 经 addGarmentPreset
+  // (同 Library 卡片,wearer 同 panel);背景/点光/灯光滑杆写 look 同字段
+  // (同 Scene/close-light 面板 component),背景模式经 setBackground。
+  const rev35={looks:0,presets:0,sliders:0,bg:0}
+  const looksRow=div('morph-seq',div('morph-seq-title','整套穿搭 nightLooks6(rev35,替换全部层)'))
+  const presetsRow=div('morph-seq',div('morph-seq-title','夜场单品 nightPresets27(rev35)'))
+  const bgRow=div('morph-seq',div('morph-seq-title','背景/点光/灯光滑杆(rev35)'))
+  import('../clothing/library.js').then(({featuredLooks})=>{
+    const el=featuredLooks(ctx)
+    el.querySelectorAll('.outfit-card').forEach((c,i)=>{c.dataset.nightlook=String(i);rev35.looks++
+      c.addEventListener('click',()=>{window.__rev35={...rev35,lookPick:i}})})
+    looksRow.append(el);window.__rev35={...rev35}
+  }).catch(e=>looksRow.append(info('nightLooks 加载失败:'+e.message)))
+  Promise.all([import('../content/night.js'),import('../clothing/atelier.js')])
+    .then(([{nightPresets},{addGarmentPreset}])=>{
+      for(const p of nightPresets){rev35.presets++
+        const b=button(p.slot+':'+p.name,()=>{ctx.edit(s=>{
+          addGarmentPreset(s,p.id,{body:ctx.runtime.root,frame:ctx.model})
+          ctx.clothing?.showOutfit?.()},'commit',{panel:true})
+          window.__rev35={...rev35,presetPick:p.id}},'','chip')
+        b.dataset.nightpreset=p.id;presetsRow.append(b)}
+      window.__rev35={...rev35}
+    }).catch(e=>presetsRow.append(info('nightPresets 加载失败:'+e.message)))
+  const lookSlider=(id,label,min,max,def,unit,step=1)=>{rev35.sliders++
+    const cur=ctx.s.look?.[id]??def
+    const inp=h('input');attr(inp,{type:'range',min,max,step,value:cur,'aria-label':'灯光 '+label})
+    inp.dataset.slider=id
+    const lab=span('',label+' '+cur+unit)
+    inp.oninput=()=>{const v=+inp.value;lab.textContent=label+' '+v+unit
+      ctx.edit(s=>{s.look[id]=v},'drag',{panel:false})
+      window.__rev35={...rev35,sliderPick:id+':'+v}}
+    return div('morph-dur',lab,inp)}
+  // Scene 面板 9 滑杆(同 id/范围/默认)
+  bgRow.append(...[
+    ['lightAngle','Light rotation',-180,180,0,'°'],
+    ['keyElevation','Key elevation',-30,80,moods[ctx.s.look.light]?.elevation??defaultKeyElevation,'°'],
+    ['exposure','Exposure',-2,2,0,'EV',.05],['keyPower','Key light',0,200,100,'%'],
+    ['keyShadow','Key shadow',0,100,76,'%'],['keyWarmth','Key warmth',-100,100,0,'%'],
+    ['fillPower','Fill light',0,200,100,'%'],['edgePower','Rim light',0,200,100,'%'],
+    ['ambientPower','Ambient light',0,200,100,'%']
+  ].map(a=>lookSlider(...a)))
+  // 点光 2 盏 x4 滑杆+颜色(localLights 同字段,消费者 rig-light updatePoint)
+  for(const pl of localLights){
+    bgRow.append(div('morph-seq-title',pl.label))
+    bgRow.append(...pl.controls.map(c=>lookSlider(c.id,pl.label+' '+c.label,c.min,c.max,c.default,c.unit,c.step)))
+    rev35.sliders++
+    const col=h('input');attr(col,{type:'color',value:ctx.s.look?.[pl.color]??'#ffffff','aria-label':pl.label+' color'})
+    col.dataset.slider=pl.color
+    col.oninput=()=>{ctx.edit(s=>{s.look[pl.color]=col.value},'drag',{panel:false})
+      window.__rev35={...rev35,sliderPick:pl.color+':'+col.value}}
+    bgRow.append(div('morph-dur',span('',pl.label+' color'),col))
+  }
+  // close-light 滑杆(同 close-light-panel id/范围;spot 开关/aim/flag/tint 仍原生面板)
+  bgRow.append(...[
+    ['keyDistance','Key distance',25,300,60,'cm',.5],['keyCone','Key beam angle',8,144,48,'°',.5],
+    ['keyFeather','Key soft edge',0,100,12,'%'],['fillDistance','Fill distance',25,300,60,'cm',.5],
+    ['fillCone','Fill beam angle',8,144,48,'°',.5],['fillFeather','Fill soft edge',0,100,12,'%'],
+    ['fillAngle','Fill rotation',-180,180,45,'°',.5],['fillElevation','Fill elevation',-30,80,25,'°',.5],
+    ['rimAngle','Rim rotation',-180,180,0,'°',.5],
+    ['rimElevation','Rim elevation',-80,80,defaultRimElevation,'°',.5],
+    ['rimPower','Rim intensity',0,200,100,'%',.5],
+    ['polishPower','Nail reflections',0,200,0,'%'],
+    ['polishAngle','Reflection angle',-180,180,0,'°'],['polishElevation','Reflection height',-80,80,28,'°'],
+    ['polishSize','Reflection size',45,180,100,'%']
+  ].map(a=>lookSlider(...a)))
+  // 背景模式 preset/solid 经原生 setBackground(先切 Background 模式);
+  // 全景 numeric 仅已有 sceneBackground 时接(无资产不造部分状态)。
+  for(const [mode,label] of [['preset','背景 Studio preset'],['solid','背景 Solid color']]){
+    rev35.bg++
+    const b=button(label,async()=>{try{
+      setLightRigPreset(ctx,'none')
+      const {setBackground}=await import('./background-library.js')
+      await setBackground(ctx,mode==='solid'?{mode,color:'#181818'}:{mode})
+      window.__rev35={...rev35,bgPick:mode}
+    }catch(e){bgRow.append(info('背景切换失败:'+e.message))}},'','chip')
+    b.dataset.bg=mode;bgRow.append(b)}
+  if(ctx.s.look?.sceneBackground){
+    const bgSlider=(id,label,min,max,def,unit,step=1)=>{rev35.sliders++
+      const cur=ctx.s.look.sceneBackground[id]??def
+      const inp=h('input');attr(inp,{type:'range',min,max,step,value:cur,'aria-label':'背景 '+label})
+      inp.dataset.slider='bg:'+id
+      const lab=span('',label+' '+cur+unit)
+      inp.oninput=()=>{const v=+inp.value;lab.textContent=label+' '+v+unit
+        ctx.edit(s=>{s.look.sceneBackground[id]=v},'drag',{panel:false})
+        window.__rev35={...rev35,sliderPick:'bg:'+id+':'+v}}
+      return div('morph-dur',lab,inp)}
+    bgRow.append(bgSlider('rotation','Background rotation',-180,180,0,'°',.1),
+      bgSlider('brightness','Background brightness',0,200,100,'%'),
+      bgSlider('lightingIntensity','Environment light',0,300,100,'%'))
+    if(ctx.s.look.sceneBackground.mode==='panorama')
+      bgRow.append(bgSlider('pitch','Pitch adjustment',-90,90,0,'°',.1),
+        bgSlider('roll','Roll adjustment',-90,90,0,'°',.1))
+  }else bgRow.append(info('背景全景 numeric(旋转/亮度/环境光/pitch/roll)需先在 Scene 面板导入全景资产,本行不造部分状态。'))
+  window.__rev35={...rev35}
   const search=h('input')
   attr(search,{placeholder:'搜索表情（中文/英文/id）',type:'search','aria-label':'搜索表情'})
   search.value=ui.query;search.oninput=()=>{ui.query=search.value;render()}
@@ -432,5 +527,5 @@ export function morphPanel(ctx){
   return div('param-body',div('pad stack',
     titleRow('Morph 表情'),status,
     div('search',icon('Search',15),search),
-    catRow,div('morph-dur',durLabel,dur),neutral,seqRow,blendRow,bodyRow,propRow,sculptRow,contourRow,contourRow2,headRow,lightRow,clothRow,hairRow,detail,grid))
+    catRow,div('morph-dur',durLabel,dur),neutral,seqRow,blendRow,bodyRow,propRow,sculptRow,contourRow,contourRow2,headRow,lightRow,clothRow,hairRow,looksRow,presetsRow,bgRow,detail,grid))
 }
