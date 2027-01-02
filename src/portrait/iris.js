@@ -231,10 +231,10 @@ export function irisEditor(side){
     const {eyeColor=defaults.eyeColor,eyeIris=defaults.eyeIris,eyePupil=defaults.eyePupil,
       eyeRing=defaults.eyeRing,eyeVeins=defaults.eyeVeins,eyeVesselReach=defaults.eyeVesselReach,
       eyeFibres=50,eyeFractal=50,eyeCrypts=50,eyeFurrows=50,eyeRelief=50,eyeRotation=0,eyeSeed=0,
-      eyeInnerColor='#c5843e',eyeInnerMix=0,eyeRedness=0,eyeTortuosity=0,eyeIrisContrast=50,eyeHeterochromia=0,eyeRingDarkness=50,eyeRingSharpness=50}=look
+      eyeInnerColor='#c5843e',eyeInnerMix=0,eyeRedness=0,eyeTortuosity=0,eyeIrisContrast=50,eyeHeterochromia=0,eyeRingDarkness=50,eyeRingSharpness=50,eyeStar=0,eyeHeart=0}=look
     pupil=opening(.245+.43*sat(eyePupil*.01),response)
     const key=[eyeColor,eyeIris,pupil,eyeRing,eyeVeins,eyeVesselReach,eyeFibres,eyeFractal,eyeCrypts,
-      eyeFurrows,eyeRelief,eyeRotation,eyeSeed,eyeInnerColor,eyeInnerMix,eyeRedness,eyeTortuosity,eyeIrisContrast,eyeHeterochromia,eyeRingDarkness,eyeRingSharpness].join('|')
+      eyeFurrows,eyeRelief,eyeRotation,eyeSeed,eyeInnerColor,eyeInnerMix,eyeRedness,eyeTortuosity,eyeIrisContrast,eyeHeterochromia,eyeRingDarkness,eyeRingSharpness,eyeStar,eyeHeart].join('|')
     if(key===last)return radius
     last=key
     if(patternSeed!==eyeSeed){
@@ -283,6 +283,16 @@ export function irisEditor(side){
       data[i+1]=byte(lerp(data[i+1],lerp(9,lum*(lerp(G,(pigment>>8)&255,mix)*.88+11+amber*9)+rim*24,inner),outer))
       data[i+2]=byte(lerp(data[i+2],lerp(13,lum*(lerp(B,pigment&255,mix)*.85+17-amber*B*.28)+rim*28,inner),outer))
       data[i+3]=byte(128+245*eyeRelief*.02*(relief-.5)*inner*outer)
+      // rev12 星星眼/爱心眼:瞳孔区纹理形状(look.eyeStar/eyeHeart 0-100)
+      if((eyeStar>0||eyeHeart>0)&&d<pupil*1.35){
+        const th=samples[j+2]/columns*TAU,X=d*Math.cos(th),Y=d*Math.sin(th)
+        if(eyeStar>0){const rs=pupil*(.5+.62*Math.pow(Math.abs(Math.cos(2.5*(th-Math.PI/2))),.65))
+          const m=sat(eyeStar*.01)*smooth(rs,rs*.82,d)
+          data[i]=byte(lerp(data[i],255,m));data[i+1]=byte(lerp(data[i+1],196,m));data[i+2]=byte(lerp(data[i+2],40,m))}
+        if(eyeHeart>0){const hx=X/(pupil*1.05),hy=-Y/(pupil*1.05)+.18
+          const hv=Math.pow(hx*hx+hy*hy-1,3)-hx*hx*hy*hy*hy
+          const m=sat(eyeHeart*.01)*smooth(.12,-.12,hv)
+          data[i]=byte(lerp(data[i],240,m));data[i+1]=byte(lerp(data[i+1],60,m));data[i+2]=byte(lerp(data[i+2],110,m))}}
     }
     map.needsUpdate=true
     return radius

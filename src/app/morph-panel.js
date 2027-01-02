@@ -25,12 +25,15 @@ export function morphPanel(ctx){
   if(!head)return info('Load a Creator body to use Morph expressions.')
   const status=info('加载表情库…'),grid=div('morph-grid'),detail=div('morph-detail')
   const seqStatus=info('序列:未播放')
-  let current={},currentFx={},raf=0,anim=null,seq={state:'idle',mode:'',phase:'',cycle:0}
+  let current={},currentFx={},currentPose={},basePose={},baseCheek=null,raf=0,anim=null,seq={state:'idle',mode:'',phase:'',cycle:0}
   const byId=id=>cache?.find(e=>e.id===id)
-  const publish=()=>{window.__morphTween={current:{...current},fx:{...currentFx},animating:!!anim,duration:ui.duration,age:ageOf(ctx.s)}
+  const publish=()=>{window.__morphTween={current:{...current},fx:{...currentFx},pose:JSON.parse(JSON.stringify(currentPose)),animating:!!anim,duration:ui.duration,age:ageOf(ctx.s)}
     window.__morphSeq={...seq,seqA:ui.seqA,seqB:ui.seqB,keepMs:ui.keepMs,loops:ui.loops}}
-  const write=(weights,phase,fx={})=>{
-    current=weights;currentFx=fx
+  const lerpPose=(a,b,t)=>{const o={};for(const k of new Set([...Object.keys(a),...Object.keys(b)])){
+    const va=a[k]||[0,0,0],vb=b[k]||[0,0,0],v=va.map((x,i)=>x+(vb[i]-x)*t)
+    if(v.some(x=>Math.abs(x)>0.01))o[k]=v}return o}
+  const write=(weights,phase,fx={},pose={})=>{
+    current=weights;currentFx=fx;currentPose=pose
     const byName=new Map((head.mappedExpressions||[]).map(p=>[p.name,p.channels]))
     const raw={},missing=[]
     for(const [name,w] of Object.entries(weights)){
@@ -38,17 +41,24 @@ export function morphPanel(ctx){
       if(!channels){missing.push(name);continue}
       for(const [id,x] of Object.entries(channels))raw[id]=Math.min(1,(raw[id]||0)+x*w)
     }
-    ctx.edit(s=>{s.head.expression={};s.head.rawExpression=raw;s.look.skinSweat=(fx.sweat||0)*100;s.look.skinFlush=(fx.flush||0)*100;s.look.reactionTear=(fx.tear||0)*100;s.look.reactionVeil=(fx.veil||0)*100;s.look.reactionMask=(fx.mask||0)*100},phase,{panel:false})
+    ctx.edit(s=>{s.head.expression={};s.head.rawExpression=raw;s.look.skinSweat=(fx.sweat||0)*100;s.look.skinFlush=(fx.flush||0)*100;s.look.reactionTear=(fx.tear||0)*100;s.look.reactionVeil=(fx.veil||0)*100;s.look.reactionMask=(fx.mask||0)*100;s.look.eyeStar=(fx.star||0)*100;s.look.eyeHeart=(fx.heart||0)*100
+      // rev12 pose 真消费者:s.angles 关节角(deg),首次捕获用户原值,清零时还原
+      for(const j of new Set([...Object.keys(basePose),...Object.keys(pose)])){
+        if(!(j in basePose))basePose[j]=s.angles[j]?[...s.angles[j]]:null
+        if(pose[j])s.angles[j]=pose[j].map((v,i)=>v+(basePose[j]?.[i]||0))
+        else if(basePose[j])s.angles[j]=[...basePose[j]];else delete s.angles[j]}
+      if(baseCheek===null)baseCheek=s.head.values.cheekVolume||0
+      s.head.values.cheekVolume=Math.max(-100,baseCheek-(fx.cheekIn||0)*80)},phase,{panel:false})
     publish();return{raw,missing}
   }
   // tween 引擎:从当前权重插值到 target,打断时以当前插值点为新起点
-  const tweenTo=(target,duration=ui.duration,onDone)=>{
+  const tweenTo=(target,duration=ui.duration,onDone,fxTarget={},poseTarget={})=>{
     cancelAnimationFrame(raf)
-    const from={...current},t0=performance.now()
+    const from={...current},fromFx={...currentFx},fromPose=currentPose,t0=performance.now()
     anim={from,target:{...target},t0,duration}
     const step=now=>{
       const t=duration<=0?1:Math.min(1,(now-t0)/duration)
-      write(lerpW(from,target,ease(t)),t<1?'drag':'commit')
+      write(lerpW(from,target,ease(t)),t<1?'drag':'commit',lerpW(fromFx,fxTarget,ease(t)),lerpPose(fromPose,poseTarget,ease(t)))
       if(t<1)raf=requestAnimationFrame(step)
       else{anim=null;publish();onDone?.()}
     }
@@ -63,10 +73,10 @@ export function morphPanel(ctx){
     const step=now=>{
       const el=now-t0
       let i=frames.findIndex(f=>f.t>=el)
-      if(i<0){write(frames.at(-1).weights,'commit',frames.at(-1).fx||{});seq={state:'idle',mode:'dynamic',phase:'done',cycle:1};publish();return}
-      const prev=i===0?{t:0,weights:from,fx:currentFx}:frames[i-1],next=frames[i]
+      if(i<0){write(frames.at(-1).weights,'commit',frames.at(-1).fx||{},frames.at(-1).pose||{});seq={state:'idle',mode:'dynamic',phase:'done',cycle:1};publish();return}
+      const prev=i===0?{t:0,weights:from,fx:currentFx,pose:currentPose}:frames[i-1],next=frames[i]
       const t=next.t===prev.t?1:(el-prev.t)/(next.t-prev.t)
-      const et=ease(Math.max(0,Math.min(1,t)));write(lerpW(prev.weights,next.weights,et),'drag',lerpW(prev.fx||{},next.fx||{},et))
+      const et=ease(Math.max(0,Math.min(1,t)));write(lerpW(prev.weights,next.weights,et),'drag',lerpW(prev.fx||{},next.fx||{},et),lerpPose(prev.pose||{},next.pose||{},et))
       raf=requestAnimationFrame(step)
     }
     raf=requestAnimationFrame(step)
@@ -80,7 +90,7 @@ export function morphPanel(ctx){
     detail.replaceChildren(div('morph-detail-title',e.name_zh+' · '+e.name_en),
       info('通道 '+Object.keys(e.weights).length+' 个 · raw rig '+Object.keys(raw).length+' 个'+
         (missing.length?' · 未映射 '+missing.join(','):'')+
-        (e.zero_placeholders?.length?' · 零占位 '+e.zero_placeholders.join(','):'')+
+        (e.zero_placeholders?.length?' · 零占位 '+e.zero_placeholders.join(','):'')+(e.fx?' · fx '+Object.keys(e.fx).join(','):'')+(e.pose?' · pose '+Object.keys(e.pose).join(','):'')+
         '。过渡 '+ui.duration+'ms easeInOut'+extra+'。权重为初值，未渲染对拍。'))
   }
   const apply=e=>{
@@ -90,7 +100,7 @@ export function morphPanel(ctx){
     if(e.age_anchor?.years){const from=ageOf(ctx.s);ctx.edit(s=>setAge(s,e.age_anchor.years),'commit',{panel:false})
       ageNote='，年龄锚点 '+e.age_anchor.label_zh+' '+from+'→'+e.age_anchor.years+'岁'}
     if(e.keyframes?.length){playKeyframes(e);showDetail(e,'，动态关键帧 '+e.keyframes.length+' 帧播放中'+ageNote)}
-    else{tweenTo(e.weights);showDetail(e,ageNote)}
+    else{tweenTo(e.weights,ui.duration,null,e.fx||{},e.pose||{});showDetail(e,ageNote)}
   }
   const neutral=button('重置中性',()=>{stopSeq('neutral');ui.selected=''
     tweenTo({});render();detail.replaceChildren(info('重置中性，过渡 '+ui.duration+'ms。'))},
@@ -121,7 +131,7 @@ export function morphPanel(ctx){
     if(!A||!B){seqStatus.textContent='序列:先选 A 与 B';return}
     stopSeq('start');seq={state:'playing',mode,phase:'toA',cycle:0};publish()
     const go=(target,phase,done)=>{seq.phase=phase;seqStatus.textContent='序列 '+mode+' '+phase+' 第'+(seq.cycle+1)+'轮';publish()
-      tweenTo(target.weights,ui.duration,done)}
+      tweenTo(target.weights,ui.duration,done,target.fx||{},target.pose||{})}
     if(mode==='ab'){go(A,'A',()=>go(B,'B',()=>{seq={state:'idle',mode,phase:'done-at-B',cycle:1};seqStatus.textContent='序列 A-->B 完成，停在 B';publish()}))}
     else if(mode==='keep'){go(A,'A',()=>go(B,'B-keep',()=>{
       seq.phase='keeping';seqStatus.textContent='序列 A-B(keep) 保持 B '+ui.keepMs+'ms';publish()
