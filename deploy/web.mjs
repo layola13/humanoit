@@ -9,6 +9,8 @@ import {fileURLToPath} from 'node:url'
 import {coffeeRoutes} from './coffee.mjs'
 import {releaseDirectory,retainAssets} from './release-assets.mjs'
 import {usageRoutes} from './usage.mjs'
+import {compressBody,etagFor,notModified,pickEncoding} from './http-compress.mjs'
+const compressible=new Set(['.js','.css','.html','.json','.txt','.svg','.wasm','.bin'])
 
 const root=fileURLToPath(new URL('../output/web/',import.meta.url))
 const types={'.js':'text/javascript','.zip':'application/zip','.html':'text/html; charset=utf-8','.css':'text/css','.wasm':'application/wasm',
@@ -69,13 +71,26 @@ export function webServer(download,coffeeOptions,usageOptions,previous){
         return res.writeHead(404).end()
       const meta=await stat(file)
       if(!meta.isFile())return res.writeHead(404).end()
-      res.writeHead(200,{
+      const cacheControl=key.startsWith('assets/')?'public, max-age=31536000, immutable':'no-cache'
+      const etag=etagFor(meta.size,meta.mtimeMs)
+      if(notModified(req,etag))
+        return res.writeHead(304,{'Cache-Control':cacheControl,ETag:etag}).end()
+      const headers={
         'Content-Type':types[extname(file)]||'application/octet-stream',
-        'Content-Length':meta.size,
-        'Cache-Control':key.startsWith('assets/')?'public, max-age=31536000, immutable':'no-cache',
+        'Cache-Control':cacheControl,ETag:etag,Vary:'Accept-Encoding',
         'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer',
         'Content-Security-Policy':"frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'none'; connect-src 'self' data: blob: http://127.0.0.1:5868 ws://127.0.0.1:5867 ws://127.0.0.1:15867 ws://127.0.0.1:25867"
-      })
+      }
+      const encoding=compressible.has(extname(file))?pickEncoding(req):null
+      const compressed=encoding?await compressBody(key+'@'+Math.floor(meta.mtimeMs),await readFile(file),encoding):null
+      if(compressed){
+        headers['Content-Encoding']=compressed.encoding
+        headers['Content-Length']=compressed.body.length
+        res.writeHead(200,headers)
+        return res.end(req.method==='HEAD'?undefined:compressed.body)
+      }
+      headers['Content-Length']=meta.size
+      res.writeHead(200,headers)
       if(req.method==='HEAD')return res.end()
       await pipeline(createReadStream(file),res)
     }catch{

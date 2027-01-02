@@ -33,7 +33,7 @@ export async function serveEditor(port,{server=webServer(),request=fetch,read=re
     // an unrelated app or a Vite backend for the same site.
     for(const file of ['editor.html','pack-worker.js']){
       const expected=await read('output/web/'+file)
-      const response=await request(url+file,{redirect:'error',signal:AbortSignal.timeout(2500)}).catch(()=>null)
+      const response=await request(url+file,{redirect:'error',headers:{'accept-encoding':'identity'},signal:AbortSignal.timeout(2500)}).catch(()=>null)
       if(!response?.ok||response.headers.get('content-length')!==String(expected.length)||
          !expected.equals(new Uint8Array(await response.arrayBuffer())))
         throw Error('Port '+port+' is occupied by another server. Choose a different editor port with --port.')

@@ -5,6 +5,7 @@ import {readArray} from '../../src/character/arrays.js'
 import {removeSurfacePrefix} from './petite-surface.mjs'
 import {rebaseFace} from './petite-face.mjs'
 import {isolatedModel} from '../../src/character/isolated.js'
+import {compressBody,pickEncoding} from '../../deploy/http-compress.mjs'
 
 const networks=['body','face','skinning','pose','detail']
 const inputs=['model.json','calibration.bin',...networks.map(k=>k+'.student')]
@@ -104,8 +105,13 @@ export async function localModelOnly(home,web=false){
       catch{res.writeHead(500);return res.end()}
       if(!bytes){res.writeHead(404);return res.end()}
     }
-    res.writeHead(200,{'Content-Type':path.endsWith('/manifest.json')?'application/json':'application/octet-stream','Content-Length':bytes.length})
-    res.end(req.method==='HEAD'?undefined:bytes)
+    // Compression only; privacy headers above stay private, no-store.
+    const compressed=await compressBody(path,bytes,pickEncoding(req))
+    const body=compressed?.body??bytes
+    res.writeHead(200,{'Content-Type':path.endsWith('/manifest.json')?'application/json':'application/octet-stream',
+      'Content-Length':body.length,Vary:'Accept-Encoding',
+      ...(compressed?{'Content-Encoding':compressed.encoding}:{})})
+    res.end(req.method==='HEAD'?undefined:body)
   }
   return {name:'local-model-only',api:{character},config(){
     return {define:{'import.meta.env.HUMANOIT_FOOT_MAP':JSON.stringify(footMap)}}

@@ -26,7 +26,9 @@ function indicate(title){
 async function verified(response,pin){
   if(!response?.ok||response.redirected)return
   const length=response.headers.get('content-length')
-  if(length!==null&&Number(length)!==pin.bytes)return
+  // Compressed transfers report the encoded length; the decoded byte
+  // count and SHA-256 below are the real verification.
+  if(length!==null&&!response.headers.get('content-encoding')&&Number(length)!==pin.bytes)return
   if(!response.body)return
   const reader=response.body.getReader(),buffer=new Uint8Array(pin.bytes)
   let offset=0
