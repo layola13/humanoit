@@ -335,6 +335,16 @@ export function morphPanel(ctx){
         ctx.edit(s=>{(s.detail.localContours??={})[f.id]=v},'drag',{panel:false})
         window.__contour={...(window.__contour||{}),[f.id]:v}}
       return div('morph-dur',lab,inp)}))
+  // rev28 contour第二批:Leg16站x4轴64+Arm11站x3轴33=97,同字段同消费者
+  const contourBatch2=contourControls.filter(f=>f.group.startsWith('Leg · ')||f.group.startsWith('Arm · '))
+  const contourRow2=div('morph-seq',div('morph-seq-title','轮廓微调 contour第二批97项 Leg+Arm(接几何 rev28)'),
+    ...contourBatch2.map(f=>{const def=ctx.s.detail?.localContours?.[f.id]??0
+      const inp=h('input');attr(inp,{type:'range',min:f.min,max:f.max,step:f.step,value:def,'aria-label':'轮廓 '+f.group+' '+f.label})
+      const lab=span('',f.group+' '+f.label+' '+def+f.unit)
+      inp.oninput=()=>{const v=+inp.value;lab.textContent=f.group+' '+f.label+' '+v+f.unit
+        ctx.edit(s=>{(s.detail.localContours??={})[f.id]=v},'drag',{panel:false})
+        window.__contour={...(window.__contour||{}),[f.id]:v}}
+      return div('morph-dur',lab,inp)}))
   const headRow=div('morph-seq',div('morph-seq-title','头部器官微调 H0-H8+细节'),headOut,eyeRow,browRow,mouthRow,teethRow,subRow,subRow2,
     button('加载头部注册表',async()=>{const m=await import('./head-registry.json');const list=m.default||m;headOut.textContent='头部注册表 '+list.length+' 项: '+[...new Set(list.map(e=>e.organ))].join('/')+' 零占位 '+list.filter(e=>e.zero_placeholder).length},'','chip'))
   const search=h('input')
@@ -369,5 +379,5 @@ export function morphPanel(ctx){
   return div('param-body',div('pad stack',
     titleRow('Morph 表情'),status,
     div('search',icon('Search',15),search),
-    catRow,div('morph-dur',durLabel,dur),neutral,seqRow,blendRow,bodyRow,contourRow,headRow,detail,grid))
+    catRow,div('morph-dur',durLabel,dur),neutral,seqRow,blendRow,bodyRow,contourRow,contourRow2,headRow,detail,grid))
 }
