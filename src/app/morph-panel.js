@@ -495,6 +495,109 @@ export function morphPanel(ctx){
         bgSlider('roll','Roll adjustment',-90,90,0,'°',.1))
   }else bgRow.append(info('背景全景 numeric(旋转/亮度/环境光/pitch/roll)需先在 Scene 面板导入全景资产,本行不造部分状态。'))
   window.__rev35={...rev35}
+
+  // rev36 清未接:spot/tint(同 close-light-panel 字段/消费者)、背景导入
+  // (原生 backgroundPanel 整面嵌入:导入/库/projection/校准/FOV)、
+  // 发型包+用户库/最近(同 hair library applyStyle 路径)。
+  const rev36={spot:0,tint:0,bgPanel:0,hairPack:0,hairUser:0,hairRecent:0}
+  const spotRow=div('morph-seq',div('morph-seq-title','聚光 spot/tint(rev36)'))
+  const bgImportRow=div('morph-seq',div('morph-seq-title','背景导入/库/校准/FOV(rev36)'))
+  const hairLibRow=div('morph-seq',div('morph-seq-title','发型包/用户库(rev36)'))
+  const hex6=n=>'#'+n.toString(16).padStart(6,'0')
+  const spotToggle=(id,label)=>{rev36.spot++
+    const b=pressed(button(label,()=>{const on=ctx.s.look[id]!==true
+      ctx.edit(s=>{if(on){s.look[id]=true
+        if(id.endsWith('Spot'))s.look[id.replace('Spot','Target')]??=ctx.stage.orbit.target.toArray()}
+        else delete s.look[id]},'commit',{panel:true})
+      window.__rev36={...rev36,spotPick:id+':'+on}},'','chip'),ctx.s.look[id]===true)
+    b.dataset.spot=id;return b}
+  spotRow.append(spotToggle('keySpot','Key spotlight'),spotToggle('fillSpot','Fill spotlight'),
+    spotToggle('keyFlag','Key flag'),spotToggle('rimIndependent','Independent rim'),
+    spotToggle('polishStrip','Strip lights'))
+  for(const role of ['key','fill']){rev36.spot++
+    const b=button('Aim '+role+' at view center',()=>{
+      ctx.edit(s=>s.look[role+'Target']=ctx.stage.orbit.target.toArray())
+      window.__rev36={...rev36,spotPick:'aim:'+role}},'','chip')
+    b.dataset.spot='aim:'+role;spotRow.append(b)}
+  const spotSlider=(id,label,min,max,def,unit,step=1)=>{rev36.spot++
+    const cur=ctx.s.look?.[id]??def
+    const inp=h('input');attr(inp,{type:'range',min,max,step,value:cur,'aria-label':label})
+    inp.dataset.spot=id
+    const lab=span('',label+' '+cur+unit)
+    inp.oninput=()=>{const v=+inp.value;lab.textContent=label+' '+v+unit
+      ctx.edit(s=>{s.look[id]=v},'drag',{panel:false})
+      window.__rev36={...rev36,spotPick:id+':'+v}}
+    return div('morph-dur',lab,inp)}
+  spotRow.append(spotSlider('keyDiameter','Key diameter',0,80,0,'mm'),
+    spotSlider('keyFlagAngle','Flag rotation',-180,180,0,'°',.5),
+    spotSlider('keyFlagDepth','Flag depth',0,100,25,'%',.1),
+    spotSlider('keyFlagLength','Flag length',1,100,100,'%',.1),
+    spotSlider('keyFlagShift','Flag shift',-50,50,0,'%',.1),
+    spotSlider('keyFlagFeather','Flag feather',1,50,10,'%',.1))
+  const tintPick=(id,label,def)=>{rev36.tint++
+    const col=h('input');attr(col,{type:'color',value:ctx.s.look?.[id]??def,'aria-label':label})
+    col.dataset.tint=id
+    col.oninput=()=>{ctx.edit(s=>{s.look[id]=col.value},'drag',{panel:false})
+      window.__rev36={...rev36,tintPick:id+':'+col.value}}
+    return div('morph-dur',span('',label),col)}
+  const mood0=moods[ctx.s.look.light]??moods.nocturne
+  spotRow.append(tintPick('keyColor','Key color',hex6(mood0.key[0])),
+    tintPick('fillColor','Fill color',hex6(mood0.fill[0])),
+    tintPick('rimColor','Rim color',hex6(mood0.edge[0])),
+    tintPick('ambientColor','Ambient color',hex6(mood0.hemi[0])),
+    tintPick('keyFlagColor','Flag filter','#000000'))
+  rev36.tint++
+  const tintReset=button('Use scene colors',()=>{ctx.edit(s=>{
+    delete s.look.keyColor;delete s.look.fillColor
+    delete s.look.rimColor;delete s.look.ambientColor},'commit',{panel:true})
+    window.__rev36={...rev36,tintPick:'reset'}},'','chip')
+  tintReset.dataset.tint='reset';spotRow.append(tintReset)
+  // 背景:原生 backgroundPanel 整面(导入/库选择/backdrop/projection/
+  // grounded 校准/rotation-pitch-roll/save-reset/brightness/环境光/
+  // 分辨率/FOV/placement/reflection cache)。须 Background 模式:
+  // 未切时先切(面板重建),再点载入。
+  const bgLoad=button('载入背景导入面板',async()=>{
+    const {sceneLightingMode}=await import('./scene-light.js')
+    if(sceneLightingMode(ctx.s.look)!=='Background'){
+      setLightRigPreset(ctx,'none')
+      window.__rev36={...rev36,bgPick:'switch-background'};return}
+    const {backgroundPanel}=await import('./background-panel.js')
+    bgImportRow.querySelector('.scene-background-panel')?.remove()
+    bgImportRow.append(backgroundPanel(ctx));rev36.bgPanel=1
+    window.__rev36={...rev36,bgPick:'loaded'}},'','chip')
+  bgLoad.dataset.bgimport='load';bgImportRow.append(bgLoad,
+    info('导入 jpg/png/hdr/exr+校准 json、库选择、projection、校准、FOV 均在原生面板内;先切 Background 再载入。'))
+  // 发型包 1 + 用户库 + 最近:同 hair library 卡片 applyStyle 路径;
+  // 包未装时跳 Packages(不造假应用)。
+  const hairRefresh=async()=>{
+    hairLibRow.querySelectorAll('[data-hairlib]').forEach(e=>e.remove())
+    rev36.hairPack=0;rev36.hairUser=0;rev36.hairRecent=0
+    try{
+      const [{hairPackages,installed},{applyStyle,readPackageHair},storage]=await Promise.all([
+        import('../content/character-library.js'),import('../hair-studio/library.js'),
+        import('./storage.js')])
+      for(const item of hairPackages){rev36.hairPack++
+        const ok=await installed(item).catch(()=>false)
+        const b=button(item.title+(ok?'':' · Packages'),()=>{
+          if(ok)applyStyle(ctx,{name:item.title,id:'library:'+item.id,
+            load:()=>readPackageHair(item)})
+          else ctx.preferences('packages')
+          window.__rev36={...rev36,hairPick:'pack:'+item.id+':'+ok}},'','chip')
+        b.dataset.hairlib='pack:'+item.id;hairLibRow.append(b)}
+      for(const row of await storage.listHairstyles()){rev36.hairUser++
+        const b=button('用户:'+row.name,()=>{applyStyle(ctx,row)
+          window.__rev36={...rev36,hairPick:'user:'+row.id}},'','chip')
+        b.dataset.hairlib='user:'+row.id;hairLibRow.append(b)}
+      for(const row of await storage.listRecentHairstyles(ctx.s.hairHistoryId)){
+        rev36.hairRecent++
+        const b=button('最近:'+row.name,()=>{applyStyle(ctx,row)
+          window.__rev36={...rev36,hairPick:'recent:'+row.recentId}},'','chip')
+        b.dataset.hairlib='recent:'+row.recentId;hairLibRow.append(b)}
+    }catch(e){hairLibRow.append(info('发型库加载失败:'+e.message))}
+    window.__rev36={...rev36}}
+  const hairBtn=button('刷新发型包/用户库',hairRefresh,'','chip')
+  hairBtn.dataset.hairrefresh='1';hairLibRow.append(hairBtn);hairRefresh()
+  window.__rev36={...rev36}
   const search=h('input')
   attr(search,{placeholder:'搜索表情（中文/英文/id）',type:'search','aria-label':'搜索表情'})
   search.value=ui.query;search.oninput=()=>{ui.query=search.value;render()}
@@ -527,5 +630,5 @@ export function morphPanel(ctx){
   return div('param-body',div('pad stack',
     titleRow('Morph 表情'),status,
     div('search',icon('Search',15),search),
-    catRow,div('morph-dur',durLabel,dur),neutral,seqRow,blendRow,bodyRow,propRow,sculptRow,contourRow,contourRow2,headRow,lightRow,clothRow,hairRow,looksRow,presetsRow,bgRow,detail,grid))
+    catRow,div('morph-dur',durLabel,dur),neutral,seqRow,blendRow,bodyRow,propRow,sculptRow,contourRow,contourRow2,headRow,lightRow,clothRow,hairRow,looksRow,presetsRow,bgRow,spotRow,bgImportRow,hairLibRow,detail,grid))
 }
