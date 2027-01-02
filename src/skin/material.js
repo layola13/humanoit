@@ -39,7 +39,7 @@ export function skinMaterial(complexion){
   const uniforms={...identityUniforms(),skinDiffusion:{value:lut}}
   for(const key of ['Photo','Coverage','Surface','Gain','Spread','Back','Oil','Light','Relief','Pattern','Region','Specks','Patches']){
     uniforms['skin'+key]={value:new T.Vector4()}
-  uniforms.skinMarks={value:new T.Vector4()};uniforms.skinMarks2={value:new T.Vector4(1,0,1,1)};uniforms.skinMarks3={value:new T.Vector4(1,1,0,1)};uniforms.hairMarks={value:new T.Vector4()};uniforms.hairMarks2={value:new T.Vector4()};uniforms.hairMarks3={value:new T.Vector4()};uniforms.hairMarks4={value:new T.Vector4(.5,.5,0,0)};uniforms.skinMarks4={value:new T.Vector4(0,1,0,.5)} // H rev7
+  uniforms.skinMarks={value:new T.Vector4()};uniforms.reactionMarks={value:new T.Vector4()};uniforms.skinMarks2={value:new T.Vector4(1,0,1,1)};uniforms.skinMarks3={value:new T.Vector4(1,1,0,1)};uniforms.hairMarks={value:new T.Vector4()};uniforms.hairMarks2={value:new T.Vector4()};uniforms.hairMarks3={value:new T.Vector4()};uniforms.hairMarks4={value:new T.Vector4(.5,.5,0,0)};uniforms.skinMarks4={value:new T.Vector4(0,1,0,.5)} // H rev7
   }
   function update(look){
     const s=readSkin(look)
@@ -89,6 +89,7 @@ export function skinMaterial(complexion){
     uniforms.hairMarks3.value.set(num(look.hairBabyLength,5),num(look.hairBabyBand,3),pct(look.hairBabyDensity),Number.isFinite(look.hairGroom)?pct(look.hairGroom):.5)
     uniforms.hairMarks4.value.set(Number.isFinite(look.hairDensity)?pct(look.hairDensity):.5,Number.isFinite(look.hairThickness)?pct(look.hairThickness):.5,0,0)
     uniforms.skinMarks4.value.set(pct(look.skinMoleCount),num(look.skinFreckleContrast,1),pct(look.skinScarCount),Number.isFinite(look.skinScarMaturity)?pct(look.skinScarMaturity):.5)
+    uniforms.reactionMarks.value.set(pct(look.reactionTear),pct(look.reactionVeil),pct(look.reactionMask),0)
     return s
   }
   return {uniforms,update,dispose(){lut.dispose()}}
@@ -98,7 +99,7 @@ export function skinMaterial(complexion){
 // rotated scales keep large pigmentation independent of the pore repeat.
 export const skinGLSL=microGLSL+libraryGLSL+bodyPatchGLSL+identityGLSL+`
 
-uniform vec4 skinPhoto,skinCoverage,skinSurface,skinMarks,skinMarks2,skinMarks3,hairMarks,hairMarks2,hairMarks3,hairMarks4,skinMarks4;
+uniform vec4 skinPhoto,skinCoverage,skinSurface,skinMarks,skinMarks2,skinMarks3,hairMarks,hairMarks2,hairMarks3,hairMarks4,skinMarks4,reactionMarks;
 uniform vec4 skinGain,skinOil,skinRelief,skinPattern,skinRegion,skinSpecks;
 centroid varying vec3 vOptics;
 float skinMask(){
@@ -234,6 +235,20 @@ SkinSample sampleSkin(vec3 p,vec3 base){
   varied=mix(varied,vec3(.82,.62,.55)*tone/max(base,vec3(.001)),clamp(scarBand*(0.4+0.6*skinMarks4.w)+skinMarks4.z*smoothstep(1.2,.2,abs((q.x+30.)*.7+(q.y-14.)*.71))*front*.6,0.,.8));
   varied*=1.+front*skinSurface.w*((fine.r-.5)*.34+(fine.a-.5)*.17+(spots.g-.5)*.18);
   varied*=1.+.136*dry-.19*lines-.081*sweat;
+  // H rev10 reaction fx: tear streaks under eyes, veil translucent layer, mask opaque layer
+  if(reactionMarks.x>0.){
+    float tear=front*reactionMarks.x*smoothstep(7.,2.5,abs(q.x-32.))*smoothstep(-4.,-12.,q.y)*smoothstep(-58.,-34.,q.y);
+    varied*=1.-.28*tear;oil=clamp(oil+.55*tear,0.,.95);rough=clamp(rough-.3*tear,.18,.94);
+  }
+  if(reactionMarks.y>0.){
+    float veil=front*reactionMarks.y*smoothstep(78.,58.,q.x)*smoothstep(2.,-14.,q.y)*smoothstep(-96.,-70.,q.y);
+    varied=mix(varied,vec3(.78,.74,.70),clamp(.5*veil,0.,.6));rough=clamp(rough+.25*veil,.22,.96);
+  }
+  if(reactionMarks.z>0.){
+    float mask=front*reactionMarks.z*smoothstep(66.,50.,q.x)*smoothstep(-20.,-34.,q.y)*smoothstep(-102.,-78.,q.y);
+    float pleat=.92+.08*sin(q.y*1.15);
+    varied=mix(varied,vec3(.36,.56,.59)*pleat,clamp(.94*mask,0.,.96));rough=clamp(rough+.3*mask,.22,.97);oil=clamp(oil-.4*mask,0.,.9);
+  }
   varied*=exp(-skinSpecks.z*(1.+pores)*relief.cavity*vec3(.30,.39,.45));
   SkinSample sampleData;
   libraryDetail(p,zone,region,relief,varied,rough);

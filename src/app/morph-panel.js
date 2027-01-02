@@ -24,12 +24,12 @@ export function morphPanel(ctx){
   if(!head)return info('Load a Creator body to use Morph expressions.')
   const status=info('加载表情库…'),grid=div('morph-grid'),detail=div('morph-detail')
   const seqStatus=info('序列:未播放')
-  let current={},raf=0,anim=null,seq={state:'idle',mode:'',phase:'',cycle:0}
+  let current={},currentFx={},raf=0,anim=null,seq={state:'idle',mode:'',phase:'',cycle:0}
   const byId=id=>cache?.find(e=>e.id===id)
-  const publish=()=>{window.__morphTween={current:{...current},animating:!!anim,duration:ui.duration}
+  const publish=()=>{window.__morphTween={current:{...current},fx:{...currentFx},animating:!!anim,duration:ui.duration}
     window.__morphSeq={...seq,seqA:ui.seqA,seqB:ui.seqB,keepMs:ui.keepMs,loops:ui.loops}}
-  const write=(weights,phase)=>{
-    current=weights
+  const write=(weights,phase,fx={})=>{
+    current=weights;currentFx=fx
     const byName=new Map((head.mappedExpressions||[]).map(p=>[p.name,p.channels]))
     const raw={},missing=[]
     for(const [name,w] of Object.entries(weights)){
@@ -37,7 +37,7 @@ export function morphPanel(ctx){
       if(!channels){missing.push(name);continue}
       for(const [id,x] of Object.entries(channels))raw[id]=Math.min(1,(raw[id]||0)+x*w)
     }
-    ctx.edit(s=>{s.head.expression={};s.head.rawExpression=raw},phase,{panel:false})
+    ctx.edit(s=>{s.head.expression={};s.head.rawExpression=raw;s.look.skinSweat=(fx.sweat||0)*100;s.look.skinFlush=(fx.flush||0)*100;s.look.reactionTear=(fx.tear||0)*100;s.look.reactionVeil=(fx.veil||0)*100;s.look.reactionMask=(fx.mask||0)*100},phase,{panel:false})
     publish();return{raw,missing}
   }
   // tween 引擎:从当前权重插值到 target,打断时以当前插值点为新起点
@@ -62,10 +62,10 @@ export function morphPanel(ctx){
     const step=now=>{
       const el=now-t0
       let i=frames.findIndex(f=>f.t>=el)
-      if(i<0){write(frames.at(-1).weights,'commit');seq={state:'idle',mode:'dynamic',phase:'done',cycle:1};publish();return}
-      const prev=i===0?{t:0,weights:from}:frames[i-1],next=frames[i]
+      if(i<0){write(frames.at(-1).weights,'commit',frames.at(-1).fx||{});seq={state:'idle',mode:'dynamic',phase:'done',cycle:1};publish();return}
+      const prev=i===0?{t:0,weights:from,fx:currentFx}:frames[i-1],next=frames[i]
       const t=next.t===prev.t?1:(el-prev.t)/(next.t-prev.t)
-      write(lerpW(prev.weights,next.weights,ease(Math.max(0,Math.min(1,t)))),'drag')
+      const et=ease(Math.max(0,Math.min(1,t)));write(lerpW(prev.weights,next.weights,et),'drag',lerpW(prev.fx||{},next.fx||{},et))
       raf=requestAnimationFrame(step)
     }
     raf=requestAnimationFrame(step)
