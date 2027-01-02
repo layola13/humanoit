@@ -4,6 +4,8 @@ import {ageOf,setAge} from '../character/age.js'
 import {proportions,editProportions} from '../epic/proportions.js'
 import {contourControls} from '../epic/contour.js'
 import {localControls} from '../epic/sculpt.js'
+import {moods} from '../studio/rig-light.js'
+import {setLightRigPreset} from './scene-light.js'
 
 // Morph 表情面板:490 个 ARKit 51 通道表情预设(含奇怪/动态/状态),点击经
 // mappedExpressions 换算 raw rig 施加。tween 插值引擎:easeInOut、时长可调、
@@ -369,6 +371,35 @@ export function morphPanel(ctx){
       return div('morph-dur',lab,inp)}))
   const headRow=div('morph-seq',div('morph-seq-title','头部器官微调 H0-H8+细节'),headOut,eyeRow,browRow,mouthRow,teethRow,subRow,subRow2,
     button('加载头部注册表',async()=>{const m=await import('./head-registry.json');const list=m.default||m;headOut.textContent='头部注册表 '+list.length+' 项: '+[...new Set(list.map(e=>e.organ))].join('/')+' 零占位 '+list.filter(e=>e.zero_placeholder).length},'','chip'))
+
+  // rev34 服装/发型库/场景灯光三面快速接线(全走原生消费者):
+  // 灯光 moods 经 setLightRigPreset(同 Scene 面板);服装 wardrobe 槽位写
+  // look.outer/bottom/head+clothing/shade(同 parts set);发型 cuts 经
+  // hair-studio applyStyle+settings(同 Hair 库 Apply cut)。服装/发型模块
+  // 动态导入避免面板首载加重与导入环,按钮填充后发布 __rev34 计数。
+  const rev34={light:Object.keys(moods).length,cloth:0,hair:0}
+  const lightRow=div('morph-seq',div('morph-seq-title','场景灯光 moods(rev34)'),
+    ...Object.entries(moods).map(([id,m])=>{const b=button(m.name,()=>{
+      setLightRigPreset(ctx,id);window.__rev34={...rev34,lightPick:id}},'','chip')
+      b.dataset.light=id;return b}))
+  const clothRow=div('morph-seq',div('morph-seq-title','服装槽位 wardrobe(rev34)'))
+  const hairRow=div('morph-seq',div('morph-seq-title','发型库 cuts(rev34)'))
+  import('../wardrobe/index.js').then(({wardrobeItems})=>{
+    for(const [slot,items] of Object.entries(wardrobeItems))
+      for(const it of items){rev34.cloth++
+        const b=button(slot+':'+it.name,()=>{ctx.edit(s=>{s.look[slot]=it.id;
+          s.look.shade='studio';s.look.clothing=true},'commit',{panel:true})
+          window.__rev34={...rev34,clothPick:slot+':'+it.id}},'','chip')
+        b.dataset.cloth=slot+':'+it.id;clothRow.append(b)}
+    window.__rev34={...rev34}}).catch(e=>clothRow.append(info('服装库加载失败:'+e.message)))
+  Promise.all([import('../hair-studio/library.js'),import('../hair-studio/curves.js')])
+    .then(([{applyStyle},{cuts,settings}])=>{
+      for(const [id,name] of Object.entries(cuts)){rev34.hair++
+        const b=button(name,()=>{applyStyle(ctx,{name,groom:settings(id),
+          color:ctx.s.look.hairColor});window.__rev34={...rev34,hairPick:id}},'','chip')
+        b.dataset.hair=id;hairRow.append(b)}
+      window.__rev34={...rev34}}).catch(e=>hairRow.append(info('发型库加载失败:'+e.message)))
+  window.__rev34={...rev34}
   const search=h('input')
   attr(search,{placeholder:'搜索表情（中文/英文/id）',type:'search','aria-label':'搜索表情'})
   search.value=ui.query;search.oninput=()=>{ui.query=search.value;render()}
@@ -401,5 +432,5 @@ export function morphPanel(ctx){
   return div('param-body',div('pad stack',
     titleRow('Morph 表情'),status,
     div('search',icon('Search',15),search),
-    catRow,div('morph-dur',durLabel,dur),neutral,seqRow,blendRow,bodyRow,propRow,sculptRow,contourRow,contourRow2,headRow,detail,grid))
+    catRow,div('morph-dur',durLabel,dur),neutral,seqRow,blendRow,bodyRow,propRow,sculptRow,contourRow,contourRow2,headRow,lightRow,clothRow,hairRow,detail,grid))
 }
