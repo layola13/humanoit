@@ -14,3 +14,4 @@
 .morph-blend-row{display:flex;gap:5px;align-items:center;flex-wrap:wrap}
 .morph-blend-row select{max-width:150px}
 .morph-blend-row input[type=range]{width:80px}
+.morph-cell{display:flex;gap:3px}.morph-cell .morph-item{flex:1;min-width:0}.morph-star{padding:0 5px;min-height:31px}

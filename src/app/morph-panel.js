@@ -5,12 +5,16 @@ import {ageOf,setAge} from '../character/age.js'
 // Morph 表情面板:490 个 ARKit 51 通道表情预设(含奇怪/动态/状态),点击经
 // mappedExpressions 换算 raw rig 施加。tween 插值引擎:easeInOut、时长可调、
 // 打断重定向;动态关键帧与 A/B 序列共用同一引擎。
-const cats=[['all','全部'],['basic','基础'],['micro','微表情'],['asymmetric','不对称'],
+const cats=[['all','全部'],['fav','收藏 ★'],['basic','基础'],['micro','微表情'],['asymmetric','不对称'],
   ['compound','复合'],['viseme','口型'],['reaction','反应'],['milestone','里程碑'],
   ['weird','奇怪'],['dynamic','动态'],['state','状态']]
 let cache=null,loading=null
 const ui={cat:'all',query:'',selected:'',duration:600,keepMs:1500,keepReturn:false,loops:3,
   seqA:'',seqB:'',mode:'ab'}
+const FAV_KEY='humanoit.morphFavorites.v1'
+const loadFavs=()=>{try{return new Set(JSON.parse(localStorage.getItem(FAV_KEY)||'[]'))}catch{return new Set()}}
+const favs=loadFavs()
+const saveFavs=()=>{try{localStorage.setItem(FAV_KEY,JSON.stringify([...favs]))}catch{}}
 const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2
 const lerpW=(a,b,t)=>{const o={};for(const k of new Set([...Object.keys(a),...Object.keys(b)])){
   const v=(a[k]||0)+((b[k]||0)-(a[k]||0))*t;if(v>0.0005)o[k]=Math.min(1,v)}return o}
@@ -311,19 +315,27 @@ export function morphPanel(ctx){
   search.value=ui.query;search.oninput=()=>{ui.query=search.value;render()}
   const catRow=div('morph-cats')
   function render(){
+    const t0=performance.now()
     catRow.replaceChildren(...cats.map(([id,label])=>{
-      const n=id==='all'?cache?.length:cache?.filter(e=>e.category===id).length
+      const n=!cache?null:id==='all'?cache.length:id==='fav'?cache.filter(e=>favs.has(e.id)).length:cache.filter(e=>e.category===id).length
       const b=pressed(button(label+(n!=null?' '+n:''),()=>{ui.cat=id;render()},'','chip'),ui.cat===id)
       b.dataset.cat=id;return b}))
     if(!cache)return
     const q=ui.query.trim().toLowerCase()
-    const list=cache.filter(e=>(ui.cat==='all'||e.category===ui.cat)&&
-      (!q||(e.name_zh+' '+e.name_en+' '+e.id).toLowerCase().includes(q)))
-    status.textContent='共 '+cache.length+' 个表情，当前显示 '+list.length+' 个。点击平滑过渡施加。'
+    const list=cache.filter(e=>(ui.cat==='all'||(ui.cat==='fav'?favs.has(e.id):e.category===ui.cat))&&
+      (!q||(e.name_zh+' '+e.name_en+' '+e.id+' '+e.category).toLowerCase().includes(q)))
+    const ms=performance.now()-t0
+    window.__morphSearch={query:ui.query,cat:ui.cat,count:list.length,total:cache.length,favorites:favs.size,filterMs:+ms.toFixed(2)}
+    status.textContent='共 '+cache.length+' 个表情，当前显示 '+list.length+' 个，收藏 '+favs.size+' 个。搜索/筛选 '+ms.toFixed(1)+'ms。点击平滑过渡施加，★收藏。'
     grid.replaceChildren(...list.map(e=>{
       const b=pressed(button(e.name_zh,()=>apply(e),'','chip morph-item',e.name_en+' · '+e.id),ui.selected===e.id)
-      b.dataset.id=e.id;return b}))
-    if(!list.length)grid.append(info('没有匹配的表情。'))
+      b.dataset.id=e.id
+      const star=pressed(button(favs.has(e.id)?'★':'☆',ev=>{ev.stopPropagation()
+        favs.has(e.id)?favs.delete(e.id):favs.add(e.id);saveFavs();render()},
+        '','chip morph-star',(favs.has(e.id)?'取消收藏 ':'收藏 ')+e.name_zh),favs.has(e.id))
+      star.dataset.fav=e.id;star.setAttribute('aria-label',(favs.has(e.id)?'取消收藏 ':'收藏 ')+e.name_zh)
+      return div('morph-cell',b,star)}))
+    if(!list.length)grid.append(info(ui.cat==='fav'&&!q?'还没有收藏，点表情旁的 ☆ 收藏。':'没有匹配的表情。'))
   }
   render();publish()
   load().then(()=>{fillSelects();renderBlend();render()}).catch(err=>{status.textContent='表情库加载失败：'+err.message})
