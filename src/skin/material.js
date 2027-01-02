@@ -39,7 +39,7 @@ export function skinMaterial(complexion){
   const uniforms={...identityUniforms(),skinDiffusion:{value:lut}}
   for(const key of ['Photo','Coverage','Surface','Gain','Spread','Back','Oil','Light','Relief','Pattern','Region','Specks','Patches']){
     uniforms['skin'+key]={value:new T.Vector4()}
-  uniforms.skinMarks={value:new T.Vector4()} // mole,scar,freckleBoost,browSwirl (H rev5)
+  uniforms.skinMarks={value:new T.Vector4()};uniforms.skinMarks2={value:new T.Vector4(1,0,1,1)};uniforms.skinMarks3={value:new T.Vector4(1,1,0,1)};uniforms.hairMarks={value:new T.Vector4()};uniforms.hairMarks2={value:new T.Vector4()};uniforms.hairMarks3={value:new T.Vector4()};uniforms.hairMarks4={value:new T.Vector4(.5,.5,0,0)} // H rev6
   }
   function update(look){
     const s=readSkin(look)
@@ -81,6 +81,13 @@ export function skinMaterial(complexion){
     complexion.uniforms.skinFinish.value.set(s.skinTexture*.01,s.skinRoughness*.01,s.skinFlush*.01,s.skinFreckles*.01)
     const pct=v=>Math.max(0,Math.min(1,(Number.isFinite(v)?v:0)*.01))
     uniforms.skinMarks.value.set(pct(look.skinMoleDensity),pct(look.skinScar),pct(look.skinFreckleBoost),pct(look.browHairSwirl))
+    const num=(v,d)=>Number.isFinite(v)?v:d
+    uniforms.skinMarks2.value.set(num(look.skinMoleDiameter,1),pct(look.skinMoleElevation),num(look.skinMoleDarkness,1),num(look.skinFreckleDiameter,1))
+    uniforms.skinMarks3.value.set(num(look.skinScarLength,1),num(look.skinScarWidth,1),pct(look.skinScarElevation),num(look.skinScarContrast,1))
+    uniforms.hairMarks.value.set(num(look.hairPartWidth,2),num(look.hairPartAngle,0),Number.isFinite(look.hairPartSharpness)?pct(look.hairPartSharpness):.5,num(look.hairPartOffset,0))
+    uniforms.hairMarks2.value.set(num(look.hairWhorlX,0),num(look.hairWhorlY,0),num(look.hairWhorlDir,0),Number.isFinite(look.hairWhorlTightness)?pct(look.hairWhorlTightness):.5)
+    uniforms.hairMarks3.value.set(num(look.hairBabyLength,5),num(look.hairBabyBand,3),pct(look.hairBabyDensity),Number.isFinite(look.hairGroom)?pct(look.hairGroom):.5)
+    uniforms.hairMarks4.value.set(Number.isFinite(look.hairDensity)?pct(look.hairDensity):.5,Number.isFinite(look.hairThickness)?pct(look.hairThickness):.5,0,0)
     return s
   }
   return {uniforms,update,dispose(){lut.dispose()}}
@@ -90,7 +97,7 @@ export function skinMaterial(complexion){
 // rotated scales keep large pigmentation independent of the pore repeat.
 export const skinGLSL=microGLSL+libraryGLSL+bodyPatchGLSL+identityGLSL+`
 
-uniform vec4 skinPhoto,skinCoverage,skinSurface,skinMarks;
+uniform vec4 skinPhoto,skinCoverage,skinSurface,skinMarks,skinMarks2,skinMarks3,hairMarks,hairMarks2,hairMarks3,hairMarks4;
 uniform vec4 skinGain,skinOil,skinRelief,skinPattern,skinRegion,skinSpecks;
 centroid varying vec3 vOptics;
 float skinMask(){
@@ -192,16 +199,28 @@ SkinSample sampleSkin(vec3 p,vec3 base){
   // H rev5 marks: procedural moles (hash cells, face front) + scar band.
   if(skinMarks.x>0.){
     vec2 cell=floor(q/7.);float h=fract(sin(dot(cell,vec2(127.1,311.7)))*43758.5453);
-    vec2 c=(cell+.5)*7.;float mole=smoothstep(1.6,.4,length(q-c))*step(1.-skinMarks.x*.85,h)*front;
-    pigment+=mole*1.4;
+    vec2 c=(cell+.5)*7.;float mole=smoothstep(1.6*skinMarks2.x,.4*skinMarks2.x,length(q-c))*step(1.-skinMarks.x*.85,h)*front;
+    pigment+=mole*1.4*skinMarks2.z;rough=clamp(rough+.3*mole*skinMarks2.y,.22,.94);
   }
   float scarBand=0.;
   if(skinMarks.y>0.){
     float d=abs((q.x-34.)*.55+(q.y+6.)*.84);
-    scarBand=smoothstep(1.4,.2,d)*front*skinMarks.y*smoothstep(26.,8.,abs(q.y+6.));
+    scarBand=smoothstep(1.4*skinMarks3.y,.2*skinMarks3.y,d)*front*skinMarks.y*smoothstep(26.*skinMarks3.x,8.*skinMarks3.x,abs(q.y+6.))*skinMarks3.w;rough=clamp(rough+.3*scarBand*skinMarks3.z,.22,.94);
     rough=clamp(rough+.25*scarBand,.22,.94);oil=clamp(oil-.2*scarBand,0.,.9);
   }
-  pigment+=skinMarks.z*freckles*1.2;
+  pigment+=skinMarks.z*freckles*1.2*skinMarks2.w;
+  // H rev6 hair scalp marks: part/whorl/baby/groom/density/thickness on scalp band
+  float scalp=smoothstep(48.,78.,q.y)*smoothstep(.02,.07,p.z+.09);
+  if(scalp>0.){
+    float hairDark=.25+.75*hairMarks4.x; float thick=.6+.8*hairMarks4.y;
+    float partD=abs((p.x*1000.-hairMarks.w)*cos(hairMarks.y*.01745)-(q.y-80.)*sin(hairMarks.y*.01745));
+    float part=hairMarks.x>0.?smoothstep(hairMarks.x*.5+2.,hairMarks.x*.5,partD)*(0.4+0.6*hairMarks.z):0.;
+    vec2 wp=vec2(p.x*1000.-hairMarks2.x,q.y-95.-hairMarks2.y);
+    float whorl=exp(-dot(wp,wp)/900.)*(0.5+0.5*sin(atan(wp.y,wp.x)*3.+hairMarks2.z*.01745+length(wp)*.08*(0.5+hairMarks2.w)));
+    float baby=hairMarks3.z*smoothstep(48.+hairMarks3.y,52.,q.y)*smoothstep(48.,48.+hairMarks3.x,q.y);
+    float groom=hairMarks3.w*(0.5+0.5*sin(p.x*900.+q.y*.6));
+    pigment+=scalp*hairDark*thick*(0.55-part*0.5+whorl*0.35+groom*0.25)+baby*0.8;
+  }
   vec3 tone=base*skinGain.rgb;
   tone=mix(vec3(dot(tone,vec3(.2126,.7152,.0722))),tone,skinGain.w);
   float joints=exp(-pow(abs(p.y-.477)*19.,2.))+.41*exp(-pow(abs(p.y-.09)*35.,2.));

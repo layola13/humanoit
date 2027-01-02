@@ -193,7 +193,7 @@ export function morphPanel(ctx){
       button('加一层',()=>{layers.push({id:cache?.[0]?.id||'',weight:0.5,mode:'additive',enabled:true});renderBlend()},'','chip'),
       button('应用组合',()=>applyBlend(),'','chip')),
     blendOut)
-  const headOut=info('头部微调:245项注册表,skin/eye接shader uniform,hair groom参数化施加待对拍')
+  const headOut=info('头部微调:245项注册表,skin/eye接shader uniform,hair groom scalp shader施加 rev6')
   // 眼部一次一参接线:values/anatomy/look 三路,DIFF见 head/eye-wiring.md
   const eyeSliders=[['眼球径mm',22,26,24,v=>{s=>0}],]
   const mkEye=(label,min,max,def,applyFn,calib)=>{
@@ -217,21 +217,21 @@ export function morphPanel(ctx){
     mkEye('内眦上提Δmm',-4.1,4.1,0,(s,v)=>{const g=clamp100(v/4.1*100);s.head.anatomy.left.innerCanthus=g;s.head.anatomy.right.innerCanthus=g},0.61),
     mkEye('眼褶上提Δmm',-2.66,2.66,0,(s,v)=>{const g=clamp100(v/2.66*100);s.head.anatomy.left.lidFoldHeight=g;s.head.anatomy.right.lidFoldHeight=g},0.113),
     mkEye('眉毛旋%',0,100,0,(s,v)=>{s.look.browHairSwirl=v;s.head.browDetail={...s.head.browDetail,hairSwirl:v}}),
-    mkEye('头发密度%',0,100,50,(s,v)=>{s.head.hairDetail={...s.head.hairDetail,density:v}}),
-    mkEye('发丝粗细%',0,100,50,(s,v)=>{s.head.hairDetail={...s.head.hairDetail,thickness:v}}),
-    mkEye('分缝偏移mm',-20,20,0,(s,v)=>{s.head.hairDetail={...s.head.hairDetail,partOffsetMm:v}}),
-    mkEye('胎毛密度%',0,100,0,(s,v)=>{s.head.hairDetail={...s.head.hairDetail,babyHairDensity:v}}),
+    mkEye('头发密度%',0,100,50,(s,v)=>{s.look.hairDensity=v;s.head.hairDetail={...s.head.hairDetail,density:v}}),
+    mkEye('发丝粗细%',0,100,50,(s,v)=>{s.look.hairThickness=v;s.head.hairDetail={...s.head.hairDetail,thickness:v}}),
+    mkEye('分缝偏移mm',-20,20,0,(s,v)=>{s.look.hairPartOffset=v;s.head.hairDetail={...s.head.hairDetail,partOffsetMm:v}}),
+    mkEye('胎毛密度%',0,100,0,(s,v)=>{s.look.hairBabyDensity=v;s.head.hairDetail={...s.head.hairDetail,babyHairDensity:v}}),
     // H rev5 hair groom 参数化(施加待 groom 对拍明示)
-    mkEye('分缝宽mm',0,20,2,(s,v)=>{s.head.hairDetail={...s.head.hairDetail,partWidthMm:v}}),
-    mkEye('分缝角deg',-45,45,0,(s,v)=>{s.head.hairDetail={...s.head.hairDetail,partAngleDeg:v}}),
-    mkEye('分缝锐度%',0,100,50,(s,v)=>{s.head.hairDetail={...s.head.hairDetail,partSharpness:v}}),
-    mkEye('发旋偏移Xmm',-40,40,0,(s,v)=>{s.head.hairDetail={...s.head.hairDetail,whorlOffsetXMm:v}}),
-    mkEye('发旋偏移Ymm',-40,40,0,(s,v)=>{s.head.hairDetail={...s.head.hairDetail,whorlOffsetYMm:v}}),
-    mkEye('发旋方向deg',-180,180,0,(s,v)=>{s.head.hairDetail={...s.head.hairDetail,whorlDirection:v}}),
-    mkEye('发旋紧度%',0,100,50,(s,v)=>{s.head.hairDetail={...s.head.hairDetail,whorlTightness:v}}),
-    mkEye('胎毛长mm',0,30,5,(s,v)=>{s.head.hairDetail={...s.head.hairDetail,babyHairLengthMm:v}}),
-    mkEye('胎毛带宽mm',0,20,3,(s,v)=>{s.head.hairDetail={...s.head.hairDetail,babyHairBandMm:v}}),
-    mkEye('groom造型%',0,100,50,(s,v)=>{s.head.hairDetail={...s.head.hairDetail,groomGeometry:v}}))
+    mkEye('分缝宽mm',0,20,2,(s,v)=>{s.look.hairPartWidth=v;s.head.hairDetail={...s.head.hairDetail,partWidthMm:v}}),
+    mkEye('分缝角deg',-45,45,0,(s,v)=>{s.look.hairPartAngle=v;s.head.hairDetail={...s.head.hairDetail,partAngleDeg:v}}),
+    mkEye('分缝锐度%',0,100,50,(s,v)=>{s.look.hairPartSharpness=v;s.head.hairDetail={...s.head.hairDetail,partSharpness:v}}),
+    mkEye('发旋偏移Xmm',-40,40,0,(s,v)=>{s.look.hairWhorlX=v;s.head.hairDetail={...s.head.hairDetail,whorlOffsetXMm:v}}),
+    mkEye('发旋偏移Ymm',-40,40,0,(s,v)=>{s.look.hairWhorlY=v;s.head.hairDetail={...s.head.hairDetail,whorlOffsetYMm:v}}),
+    mkEye('发旋方向deg',-180,180,0,(s,v)=>{s.look.hairWhorlDir=v;s.head.hairDetail={...s.head.hairDetail,whorlDirection:v}}),
+    mkEye('发旋紧度%',0,100,50,(s,v)=>{s.look.hairWhorlTightness=v;s.head.hairDetail={...s.head.hairDetail,whorlTightness:v}}),
+    mkEye('胎毛长mm',0,30,5,(s,v)=>{s.look.hairBabyLength=v;s.head.hairDetail={...s.head.hairDetail,babyHairLengthMm:v}}),
+    mkEye('胎毛带宽mm',0,20,3,(s,v)=>{s.look.hairBabyBand=v;s.head.hairDetail={...s.head.hairDetail,babyHairBandMm:v}}),
+    mkEye('groom造型%',0,100,50,(s,v)=>{s.look.hairGroom=v;s.head.hairDetail={...s.head.hairDetail,groomGeometry:v}}))
   // 眉鼻口一次一参:catalog位移标定 browHeight峰4.2 browArch峰5 noseWidth±6/侧 noseLength-4.1 noseDepth尖5 mouthWidth±7.4/侧 upper/lowerLip峰3.6 (mm/100档)
   const browRow=div('morph-seq',div('morph-seq-title','眉鼻微调(接几何)'),
     mkEye('眉高Δmm',-4.2,4.2,0,(s,v)=>{s.head.values.browHeight=clamp100(v/4.2*100)}),
@@ -262,7 +262,23 @@ export function morphPanel(ctx){
     mkEye('巩膜血丝%',0,100,40,(s,v)=>{s.look.eyeVeins=v;s.look.eyeVesselReach=Math.min(100,v+25)}),
     mkEye('虹膜纹理%',0,100,50,(s,v)=>{s.look.eyeFibres=v;s.look.eyeFractal=v;s.look.eyeCrypts=v}),
     mkEye('角膜缘环%',0,100,55,(s,v)=>{s.look.eyeRing=v}))
-  const headRow=div('morph-seq',div('morph-seq-title','头部器官微调 H0-H8+细节'),headOut,eyeRow,browRow,mouthRow,teethRow,
+  const subRow=div('morph-seq',div('morph-seq-title','skin/eye子项独立(rev6)'),
+    mkEye('痣直径x',0.2,3,1,(s,v)=>{s.look.skinMoleDiameter=v}),
+    mkEye('痣隆起%',0,100,0,(s,v)=>{s.look.skinMoleElevation=v}),
+    mkEye('痣暗度x',0,3,1,(s,v)=>{s.look.skinMoleDarkness=v}),
+    mkEye('雀斑直径x',0.2,3,1,(s,v)=>{s.look.skinFreckleDiameter=v}),
+    mkEye('疤长x',0.2,3,1,(s,v)=>{s.look.skinScarLength=v}),
+    mkEye('疤宽x',0.2,3,1,(s,v)=>{s.look.skinScarWidth=v}),
+    mkEye('疤隆起%',0,100,0,(s,v)=>{s.look.skinScarElevation=v}),
+    mkEye('疤对比x',0,3,1,(s,v)=>{s.look.skinScarContrast=v}),
+    mkEye('血丝密度%',0,100,40,(s,v)=>{s.look.eyeVeins=v}),
+    mkEye('血丝管径%',0,100,65,(s,v)=>{s.look.eyeVesselReach=v}),
+    mkEye('虹膜纤维%',0,100,50,(s,v)=>{s.look.eyeFibres=v}),
+    mkEye('虹膜分形%',0,100,50,(s,v)=>{s.look.eyeFractal=v}),
+    mkEye('虹膜隐窝%',0,100,50,(s,v)=>{s.look.eyeCrypts=v}),
+    mkEye('虹膜沟%',0,100,50,(s,v)=>{s.look.eyeFurrows=v}),
+    mkEye('角膜缘环宽%',0,100,55,(s,v)=>{s.look.eyeRing=v}))
+  const headRow=div('morph-seq',div('morph-seq-title','头部器官微调 H0-H8+细节'),headOut,eyeRow,browRow,mouthRow,teethRow,subRow,
     button('加载头部注册表',async()=>{const m=await import('./head-registry.json');const list=m.default||m;headOut.textContent='头部注册表 '+list.length+' 项: '+[...new Set(list.map(e=>e.organ))].join('/')+' 零占位 '+list.filter(e=>e.zero_placeholder).length},'','chip'))
   const search=h('input')
   attr(search,{placeholder:'搜索表情（中文/英文/id）',type:'search','aria-label':'搜索表情'})
