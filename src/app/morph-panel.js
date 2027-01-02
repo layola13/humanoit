@@ -1,8 +1,9 @@
 import {h,div,span,button,info,titleRow,attr,pressed,icon} from './ui.js'
 import './morph-panel.css'
 import {ageOf,setAge} from '../character/age.js'
-import {primaryProportions,editProportions} from '../epic/proportions.js'
+import {proportions,editProportions} from '../epic/proportions.js'
 import {contourControls} from '../epic/contour.js'
+import {localControls} from '../epic/sculpt.js'
 
 // Morph 表情面板:490 个 ARKit 51 通道表情预设(含奇怪/动态/状态),点击经
 // mappedExpressions 换算 raw rig 施加。tween 插值引擎:easeInOut、时长可调、
@@ -315,7 +316,7 @@ export function morphPanel(ctx){
   // 真消费者 epic/index shapeProportions->proportionField warp 整皮顶点
   const bodyIds=['neck','shoulder','chest','waist','hip','upper','lower','arm','hand','thigh','calf','foot','ribDepth','waistDepth','seatDepth','legDepth']
   const bodyRow=div('morph-seq',div('morph-seq-title','身体比例微调(接几何 rev22)'),
-    ...bodyIds.map(id=>{const f=primaryProportions.find(p=>p.id===id)
+    ...bodyIds.map(id=>{const f=proportions.find(p=>p.id===id)
       const def=ctx.s.detail?.proportions?.[id]??0
       const inp=h('input');attr(inp,{type:'range',min:f.min,max:f.max,step:1,value:def,'aria-label':'身体 '+f.label})
       const lab=span('',f.label+' '+def+f.unit)
@@ -344,6 +345,27 @@ export function morphPanel(ctx){
       inp.oninput=()=>{const v=+inp.value;lab.textContent=f.group+' '+f.label+' '+v+f.unit
         ctx.edit(s=>{(s.detail.localContours??={})[f.id]=v},'drag',{panel:false})
         window.__contour={...(window.__contour||{}),[f.id]:v}}
+      return div('morph-dur',lab,inp)}))
+  // rev29 proportions余24(primary余16+foot8):同 detail.proportions 字段,
+  // 真消费者 shapeProportions->proportionField/footProfile warp整皮
+  const propRest=proportions.filter(f=>!bodyIds.includes(f.id))
+  const propRow=div('morph-seq',div('morph-seq-title','身体比例余24项 head/foot/Z向(接几何 rev29)'),
+    ...propRest.map(f=>{const def=ctx.s.detail?.proportions?.[f.id]??0
+      const inp=h('input');attr(inp,{type:'range',min:f.min,max:f.max,step:f.step,value:def,'aria-label':'身体 '+f.label})
+      const lab=span('',f.label+' '+def+f.unit)
+      inp.oninput=()=>{const v=+inp.value;lab.textContent=f.label+' '+v+f.unit
+        ctx.edit(s=>{editProportions(s.detail)[f.id]=v},'drag',{panel:false})
+        window.__bodyProps={...(window.__bodyProps||{}),[f.id]:v}}
+      return div('morph-dur',lab,inp)}))
+  // rev29 local_sculpt14:写 detail[id](与原生customBody同一字段),
+  // 真消费者 epic createSculptor refine 整皮
+  const sculptRow=div('morph-seq',div('morph-seq-title','局部雕刻 local_sculpt14项(接几何 rev29)'),
+    ...localControls.map(([id,label,min=-100,max=100])=>{const def=ctx.s.detail?.[id]??0
+      const inp=h('input');attr(inp,{type:'range',min,max,step:1,value:def,'aria-label':'雕刻 '+label})
+      const lab=span('',label+' '+def+'%')
+      inp.oninput=()=>{const v=+inp.value;lab.textContent=label+' '+v+'%'
+        ctx.edit(s=>{s.detail[id]=v},'drag',{panel:false})
+        window.__sculpt={...(window.__sculpt||{}),[id]:v}}
       return div('morph-dur',lab,inp)}))
   const headRow=div('morph-seq',div('morph-seq-title','头部器官微调 H0-H8+细节'),headOut,eyeRow,browRow,mouthRow,teethRow,subRow,subRow2,
     button('加载头部注册表',async()=>{const m=await import('./head-registry.json');const list=m.default||m;headOut.textContent='头部注册表 '+list.length+' 项: '+[...new Set(list.map(e=>e.organ))].join('/')+' 零占位 '+list.filter(e=>e.zero_placeholder).length},'','chip'))
@@ -379,5 +401,5 @@ export function morphPanel(ctx){
   return div('param-body',div('pad stack',
     titleRow('Morph 表情'),status,
     div('search',icon('Search',15),search),
-    catRow,div('morph-dur',durLabel,dur),neutral,seqRow,blendRow,bodyRow,contourRow,contourRow2,headRow,detail,grid))
+    catRow,div('morph-dur',durLabel,dur),neutral,seqRow,blendRow,bodyRow,propRow,sculptRow,contourRow,contourRow2,headRow,detail,grid))
 }
