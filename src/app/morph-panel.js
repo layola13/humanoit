@@ -1,5 +1,6 @@
 import {h,div,span,button,info,titleRow,attr,pressed,icon} from './ui.js'
 import './morph-panel.css'
+import {ageOf,setAge} from '../character/age.js'
 
 // Morph 表情面板:490 个 ARKit 51 通道表情预设(含奇怪/动态/状态),点击经
 // mappedExpressions 换算 raw rig 施加。tween 插值引擎:easeInOut、时长可调、
@@ -26,7 +27,7 @@ export function morphPanel(ctx){
   const seqStatus=info('序列:未播放')
   let current={},currentFx={},raf=0,anim=null,seq={state:'idle',mode:'',phase:'',cycle:0}
   const byId=id=>cache?.find(e=>e.id===id)
-  const publish=()=>{window.__morphTween={current:{...current},fx:{...currentFx},animating:!!anim,duration:ui.duration}
+  const publish=()=>{window.__morphTween={current:{...current},fx:{...currentFx},animating:!!anim,duration:ui.duration,age:ageOf(ctx.s)}
     window.__morphSeq={...seq,seqA:ui.seqA,seqB:ui.seqB,keepMs:ui.keepMs,loops:ui.loops}}
   const write=(weights,phase,fx={})=>{
     current=weights;currentFx=fx
@@ -84,8 +85,12 @@ export function morphPanel(ctx){
   }
   const apply=e=>{
     stopSeq('single');ui.selected=e.id;render()
-    if(e.keyframes?.length){playKeyframes(e);showDetail(e,'，动态关键帧 '+e.keyframes.length+' 帧播放中')}
-    else{tweenTo(e.weights);showDetail(e)}
+    // milestone 年龄锚点联动:写 detail.age,ageHead/ageBody 真消费者施加年龄偏移
+    let ageNote=''
+    if(e.age_anchor?.years){const from=ageOf(ctx.s);ctx.edit(s=>setAge(s,e.age_anchor.years),'commit',{panel:false})
+      ageNote='，年龄锚点 '+e.age_anchor.label_zh+' '+from+'→'+e.age_anchor.years+'岁'}
+    if(e.keyframes?.length){playKeyframes(e);showDetail(e,'，动态关键帧 '+e.keyframes.length+' 帧播放中'+ageNote)}
+    else{tweenTo(e.weights);showDetail(e,ageNote)}
   }
   const neutral=button('重置中性',()=>{stopSeq('neutral');ui.selected=''
     tweenTo({});render();detail.replaceChildren(info('重置中性，过渡 '+ui.duration+'ms。'))},
