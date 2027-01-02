@@ -32,6 +32,7 @@ import {eyeKeys} from '../portrait/eye-settings.js'
 import {lashDefaults} from '../portrait/head-properties.js'
 import {hiddenSkin} from './hidden-skin.js'
 import {HEAD} from '../head/archive.js'
+import {createHairFibers} from '../portrait/hair-fiber-geometry.js' // H rev15
 
 // The source switch gates the whole material pass, independently of
 // slot assignment. Keep clothes, pose, camera and authored values unchanged.
@@ -92,6 +93,8 @@ export async function createFigure(body) {
   const strandShadows=studio&&createStrandShadows(group,studio,surface)
   const skirt=body.engine==='epic'?createSkirt(body):null
   const wardrobe=body.engine==='epic'?createWardrobe(body):null
+  const hairFibers=body.engine==='epic'?createHairFibers(body):null
+  if(hairFibers)group.add(hairFibers.mesh)
   if(wardrobe)group.add(wardrobe.group)
   if(portrait)group.add(portrait.group)
   if(skirt)group.add(skirt.group)
@@ -287,6 +290,7 @@ export async function createFigure(body) {
     const dirty=portrait?.update(m,options)
     if(portrait)portrait.face.visible=!custom
     studio?.update(m,look,!covered&&mode!=='wire')
+    hairFibers?.update(m,look)
     illustratedHair?.update(m,options)
     // The material switch can disable the source maps. Slot selection still needs both UV tiles.
     slotUVs=look.creatorMaterials?.enabled===true
@@ -334,7 +338,7 @@ export async function createFigure(body) {
     tips.dispose();patch=null
     detail?.dispose();hands?.dispose();disposeToePlates(mesh);disposeFingerNails(mesh)
     group.removeFromParent();contact.dispose();split?.dispose();geometry.dispose();surface.material.dispose();clay.dispose()
-    studio?.dispose();portrait?.dispose();skirt?.dispose();wardrobe?.dispose()
+    studio?.dispose();hairFibers?.dispose();portrait?.dispose();skirt?.dispose();wardrobe?.dispose()
   }
   return {body,group,mesh,geometry,portrait,studio,strandShadows,skirt,wardrobe,surface,
     preparePortraitFit(){
