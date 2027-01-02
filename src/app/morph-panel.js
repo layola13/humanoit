@@ -278,7 +278,18 @@ export function morphPanel(ctx){
     mkEye('虹膜隐窝%',0,100,50,(s,v)=>{s.look.eyeCrypts=v}),
     mkEye('虹膜沟%',0,100,50,(s,v)=>{s.look.eyeFurrows=v}),
     mkEye('角膜缘环宽%',0,100,55,(s,v)=>{s.look.eyeRing=v}))
-  const headRow=div('morph-seq',div('morph-seq-title','头部器官微调 H0-H8+细节'),headOut,eyeRow,browRow,mouthRow,teethRow,subRow,
+  const subRow2=div('morph-seq',div('morph-seq-title','skin/eye剩余子项(rev7)'),
+    mkEye('痣数量%',0,100,0,(s,v)=>{s.look.skinMoleCount=v;s.look.skinMoleDensity=Math.max(s.look.skinMoleDensity||0,30)}),
+    mkEye('雀斑对比x',0,3,1,(s,v)=>{s.look.skinFreckleContrast=v;s.look.skinFreckleBoost=60;s.look.skinFreckles=60}),
+    mkEye('疤数量%',0,100,0,(s,v)=>{s.look.skinScarCount=v}),
+    mkEye('疤成熟%',0,100,50,(s,v)=>{s.look.skinScarMaturity=v;s.look.skinScar=Math.max(s.look.skinScar||0,60)}),
+    mkEye('巩膜红度%',0,100,0,(s,v)=>{s.look.eyeRedness=v}),
+    mkEye('血丝弯曲%',0,100,0,(s,v)=>{s.look.eyeTortuosity=v}),
+    mkEye('虹膜对比%',0,100,50,(s,v)=>{s.look.eyeIrisContrast=v}),
+    mkEye('虹膜异色%',0,100,0,(s,v)=>{s.look.eyeHeterochromia=v}),
+    mkEye('缘环暗度%',0,100,50,(s,v)=>{s.look.eyeRingDarkness=v}),
+    mkEye('缘环锐度%',0,100,50,(s,v)=>{s.look.eyeRingSharpness=v}))
+  const headRow=div('morph-seq',div('morph-seq-title','头部器官微调 H0-H8+细节'),headOut,eyeRow,browRow,mouthRow,teethRow,subRow,subRow2,
     button('加载头部注册表',async()=>{const m=await import('./head-registry.json');const list=m.default||m;headOut.textContent='头部注册表 '+list.length+' 项: '+[...new Set(list.map(e=>e.organ))].join('/')+' 零占位 '+list.filter(e=>e.zero_placeholder).length},'','chip'))
   const search=h('input')
   attr(search,{placeholder:'搜索表情（中文/英文/id）',type:'search','aria-label':'搜索表情'})

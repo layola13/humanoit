@@ -231,10 +231,10 @@ export function irisEditor(side){
     const {eyeColor=defaults.eyeColor,eyeIris=defaults.eyeIris,eyePupil=defaults.eyePupil,
       eyeRing=defaults.eyeRing,eyeVeins=defaults.eyeVeins,eyeVesselReach=defaults.eyeVesselReach,
       eyeFibres=50,eyeFractal=50,eyeCrypts=50,eyeFurrows=50,eyeRelief=50,eyeRotation=0,eyeSeed=0,
-      eyeInnerColor='#c5843e',eyeInnerMix=0}=look
+      eyeInnerColor='#c5843e',eyeInnerMix=0,eyeRedness=0,eyeTortuosity=0,eyeIrisContrast=50,eyeHeterochromia=0,eyeRingDarkness=50,eyeRingSharpness=50}=look
     pupil=opening(.245+.43*sat(eyePupil*.01),response)
     const key=[eyeColor,eyeIris,pupil,eyeRing,eyeVeins,eyeVesselReach,eyeFibres,eyeFractal,eyeCrypts,
-      eyeFurrows,eyeRelief,eyeRotation,eyeSeed,eyeInnerColor,eyeInnerMix].join('|')
+      eyeFurrows,eyeRelief,eyeRotation,eyeSeed,eyeInnerColor,eyeInnerMix,eyeRedness,eyeTortuosity,eyeIrisContrast,eyeHeterochromia,eyeRingDarkness,eyeRingSharpness].join('|')
     if(key===last)return radius
     last=key
     if(patternSeed!==eyeSeed){
@@ -253,7 +253,7 @@ export function irisEditor(side){
     const reach=10.5-5.35*sat(eyeVesselReach*.01)
     for(let j=0;j<vessels.length;j+=4){
       const i=vessels[j],d=vessels[j+3]*.01
-      const exposure=veins*smooth(reach-1,reach+1.65,d)
+      const exposure=(veins+eyeRedness*.01)*smooth(reach-1-eyeTortuosity*.02,reach+1.65,d)
       const fine=vessels[j+1]*exposure,deep=vessels[j+2]*exposure
       data[i]=byte(base[i]-.12*fine-.43*deep)
       data[i+1]=byte(base[i+1]-.9*fine-.94*deep)
@@ -274,11 +274,11 @@ export function irisEditor(side){
       const groove=lerp(pattern[a+7],pattern[b+7],t)*eyeFurrows*.02
       const light=Math.max(.23,lerp(pattern[a],pattern[b],t)+.19*bundles+.155*threads+.07*fine-.46*crypt-.17*groove)
       const relief=sat(lerp(pattern[a+2],pattern[b+2],t)+.32*threads+.21*bundles-.5*crypt)
-      const mix=eyeInnerMix*.01*smooth(.65,.06,r-.32*amber)
+      const mix=Math.min(1,eyeInnerMix*.01+eyeHeterochromia*.01*smooth(.4,.9,r))*smooth(.65,.06,r-.32*amber)
       const inner=smooth(pupil-.012,pupil+.022,d)
       const outer=1-smooth(.966,1.072,d)
-      const rim=smooth(.94-.24*ring,.987,d)*(.29+.55*ring)
-      const lum=light*(1-.38*bell(r/.086))*(1-rim)
+      const rim=smooth(.94-.24*ring-(eyeRingSharpness-50)*.001,.987,d)*(.29+.55*ring)*(.5+eyeRingDarkness*.01)
+      const lum=(.5+(light-.5)*eyeIrisContrast*.02)*(1-.38*bell(r/.086))*(1-rim)
       data[i]=byte(lerp(data[i],lerp(12,lum*(lerp(R,pigment>>16,mix)*.89+9+amber*26)+rim*21,inner),outer))
       data[i+1]=byte(lerp(data[i+1],lerp(9,lum*(lerp(G,(pigment>>8)&255,mix)*.88+11+amber*9)+rim*24,inner),outer))
       data[i+2]=byte(lerp(data[i+2],lerp(13,lum*(lerp(B,pigment&255,mix)*.85+17-amber*B*.28)+rim*28,inner),outer))
