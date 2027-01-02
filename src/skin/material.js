@@ -39,6 +39,7 @@ export function skinMaterial(complexion){
   const uniforms={...identityUniforms(),skinDiffusion:{value:lut}}
   for(const key of ['Photo','Coverage','Surface','Gain','Spread','Back','Oil','Light','Relief','Pattern','Region','Specks','Patches']){
     uniforms['skin'+key]={value:new T.Vector4()}
+  uniforms.skinMarks={value:new T.Vector4()} // mole,scar,freckleBoost,browSwirl (H rev5)
   }
   function update(look){
     const s=readSkin(look)
@@ -78,6 +79,8 @@ export function skinMaterial(complexion){
     uniforms.skinSpecks.value.set(s.skinBodySpots*.01,0,s.skinCrevice*.01,0)
     updateSkinHighlights(uniforms,look,s)
     complexion.uniforms.skinFinish.value.set(s.skinTexture*.01,s.skinRoughness*.01,s.skinFlush*.01,s.skinFreckles*.01)
+    const pct=v=>Math.max(0,Math.min(1,(Number.isFinite(v)?v:0)*.01))
+    uniforms.skinMarks.value.set(pct(look.skinMoleDensity),pct(look.skinScar),pct(look.skinFreckleBoost),pct(look.browHairSwirl))
     return s
   }
   return {uniforms,update,dispose(){lut.dispose()}}
@@ -87,7 +90,7 @@ export function skinMaterial(complexion){
 // rotated scales keep large pigmentation independent of the pore repeat.
 export const skinGLSL=microGLSL+libraryGLSL+bodyPatchGLSL+identityGLSL+`
 
-uniform vec4 skinPhoto,skinCoverage,skinSurface;
+uniform vec4 skinPhoto,skinCoverage,skinSurface,skinMarks;
 uniform vec4 skinGain,skinOil,skinRelief,skinPattern,skinRegion,skinSpecks;
 centroid varying vec3 vOptics;
 float skinMask(){
@@ -186,6 +189,19 @@ SkinSample sampleSkin(vec3 p,vec3 base){
     red=fade*(detail.g-128./255.)*skinPhoto.y;
     base*=exp(-spots*mix(vec3(.77,.87,.98),vec3(.38,1.02,1.36),skinPhoto.z));
   }
+  // H rev5 marks: procedural moles (hash cells, face front) + scar band.
+  if(skinMarks.x>0.){
+    vec2 cell=floor(q/7.);float h=fract(sin(dot(cell,vec2(127.1,311.7)))*43758.5453);
+    vec2 c=(cell+.5)*7.;float mole=smoothstep(1.6,.4,length(q-c))*step(1.-skinMarks.x*.85,h)*front;
+    pigment+=mole*1.4;
+  }
+  float scarBand=0.;
+  if(skinMarks.y>0.){
+    float d=abs((q.x-34.)*.55+(q.y+6.)*.84);
+    scarBand=smoothstep(1.4,.2,d)*front*skinMarks.y*smoothstep(26.,8.,abs(q.y+6.));
+    rough=clamp(rough+.25*scarBand,.22,.94);oil=clamp(oil-.2*scarBand,0.,.9);
+  }
+  pigment+=skinMarks.z*freckles*1.2;
   vec3 tone=base*skinGain.rgb;
   tone=mix(vec3(dot(tone,vec3(.2126,.7152,.0722))),tone,skinGain.w);
   float joints=exp(-pow(abs(p.y-.477)*19.,2.))+.41*exp(-pow(abs(p.y-.09)*35.,2.));
@@ -193,6 +209,7 @@ SkinSample sampleSkin(vec3 p,vec3 base){
   vec3 varied=tone*exp(vec3(.12,-.34,-.23)*flush-vec3(.87,1.37,1.63)*pigment
                 -vec3(.39,.53,.27)*eyes*skinRegion.x-vec3(.29,.47,.68)*sun*skinRegion.z);
   varied*=exp(identityTint+red*vec3(.27,-.32,-.48));
+  varied=mix(varied,vec3(.82,.62,.55)*tone/max(base,vec3(.001)),clamp(scarBand,0.,.8));
   varied*=1.+front*skinSurface.w*((fine.r-.5)*.34+(fine.a-.5)*.17+(spots.g-.5)*.18);
   varied*=1.+.136*dry-.19*lines-.081*sweat;
   varied*=exp(-skinSpecks.z*(1.+pores)*relief.cavity*vec3(.30,.39,.45));
